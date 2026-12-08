@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Split
 
-## Getting Started
+Mobile-first PWA for splitting a shared shop bill: snap the bill, Gemini reads the items, tag each line to a person (or split it), and see exactly who owes the payer what. Splits are saved on the device.
 
-First, run the development server:
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # then fill in GEMINI_API_KEY (and APP_PASSCODE if you want one)
+npm run dev                  # http://localhost:3000
+npm test                     # money / split / bill-check unit tests
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+No key yet? Use **Try a sample bill** or **enter lines by hand**: everything except scanning works without one.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy (Vercel)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Push this repo to GitHub.
+2. vercel.com → Add New → Project → import the repo (framework: Next.js, no other settings).
+3. Project → Settings → Environment Variables: add `GEMINI_API_KEY` and `APP_PASSCODE` (and optionally `GEMINI_MODEL`). Redeploy.
+4. Open the site on your phone → browser menu → **Add to Home screen** to install it.
 
-## Learn More
+## How it's built
 
-To learn more about Next.js, take a look at the following resources:
+| Area | Where |
+|---|---|
+| Money: integer paise, exact allocation | `src/lib/money.ts` |
+| Split engine (person / equal split / by units / discounts by share) | `src/lib/split.ts` |
+| Bill check (grand total, item count, qty, line maths, suspect lines) | `src/lib/check.ts` |
+| Model JSON schema, prompt, conversion | `src/lib/scan-schema.ts` |
+| Server scan route (key stays server-side, passcode, 1 retry on mismatch) | `src/app/api/scan/route.ts` |
+| Storage (IndexedDB via Dexie behind `SplitRepository`) | `src/lib/db.ts` |
+| Screens | `src/components/editor/*`, `src/components/HistoryPage.tsx` |
+| Test bill fixture | `src/lib/fixtures/dmart-bill.ts` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Rules worth knowing
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Amounts never touch floating point after parsing. Splits use largest-remainder allocation, so shares always add up to the bill to the paisa. When a line doesn't divide evenly, the odd paisa rotates between people line by line (deterministic).
+- Line values on Indian bills already include GST; tax is never added again. Discounts, round-off and charges added on top are spread in proportion to what each person bought (changeable per line).
+- Untagged lines are shown separately and not counted in anyone's total.
 
-## Deploy on Vercel
+### Adding accounts / cloud sync later
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Screens only use the `SplitRepository` interface in `src/lib/db.ts`. A Supabase version implements the same interface and replaces `repo`; no UI changes needed.
