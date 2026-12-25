@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GeminiError, configuredModel, generate, keyInfo, listModels, pickFlash } from "@/lib/gemini";
+import { GeminiError, configuredModel, generate, keyInfo, listModels, pickFlash, rankFlash } from "@/lib/gemini";
 
 export const maxDuration = 30;
 
@@ -38,7 +38,7 @@ export async function GET(req: Request) {
   try {
     const models = await listModels();
     report.keyAccepted = true;
-    report.flashModelsAvailable = models.filter((m) => /flash/.test(m)).slice(0, 12);
+    report.flashModelsAvailable = rankFlash(models).slice(0, 8);
     report.modelConfiguredExists = models.includes(configuredModel());
     report.bestFlashModel = pickFlash(models);
   } catch (e) {
@@ -58,7 +58,7 @@ export async function GET(req: Request) {
     const r = await generate(
       [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }],
       { temperature: 0, maxOutputTokens: 20 },
-      15_000,
+      { perCallMs: 12_000, deadline: Date.now() + 25_000 },
     );
     report.modelUsed = r.model;
     report.testReply = r.text.trim().slice(0, 40);

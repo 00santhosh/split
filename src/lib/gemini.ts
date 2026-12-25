@@ -122,56 +122,143 @@ export async function listModels(): Promise<string[]> {
     .map((m) => m.name.replace(/^models\//, ""));
 }
 
-/** Best general-purpose Flash model from a list: newest version, stable before preview, no lite/image/audio variants. */
-export function pickFlash(models: string[]): string | null {
-  const candidates = models.filter(
-    (m) => /flash/.test(m) && !/lite|image|tts|audio|live|embedding|thinking|robotics|computer/.test(m),
-  );
-  const version = (m: string) => Number(m.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
-  const isPreview = (m: string) => /preview|exp/.test(m);
-  candidates.sort((a, b) => version(b) - version(a) || Number(isPreview(a)) - Number(isPreview(b)) || a.length - b.length);
-  return candidates[0] ?? null;
+const isPreview = (m: string) => /preview|exp/.test(m);
+const version = (m: string) => Number(m.match(/gemini-(\d+(?:\.\d+)?)/)?.[1] ?? 0);
+const isGeneralFlash = (m: string) =>
+  /flash/.test(m) && !/image|tts|audio|live|embedding|thinking|robotics|computer|-latest$/.test(m);
+
+/**
+ * General-purpose Flash models from a list, best first:
+ * stable before preview (previews get tiny free quotas), then newest, full Flash before Flash-Lite.
+ */
+export function rankFlash(models: string[]): string[] {
+  return models
+    .filter(isGeneralFlash)
+    .sort(
+      (a, b) =>
+        Number(isPreview(a)) - Number(isPreview(b)) ||
+        Number(/lite/.test(a)) - Number(/lite/.test(b)) ||
+        version(b) - version(a) ||
+        a.length - b.length,
+    );
 }
 
-// Remember a working fallback model for the life of this server instance.
-let fallbackModel: string | null = null;
+export function pickFlash(models: string[]): string | null {
+  return rankFlash(models)[0] ?? null;
+}
+
+// Model list cached per server instance for an hour (listing is a separate, free call).
+let modelCache: { at: number; models: string[] } | null = null;
+async function cachedModels(): Promise<string[]> {
+  if (modelCache && Date.now() - modelCache.at < 3_600_000) return modelCache.models;
+  const models = await listModels();
+  modelCache = { at: Date.now(), models };
+  return models;
+}
+
+// The last model that answered, tried first next time.
+let lastGoodModel: string | null = null;
 
 export type Content = {
   role: "user" | "model";
   parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[];
 };
 
-/** Call generateContent and return the text. If the configured model is gone (404), switch to the newest Flash model once. */
+/** Google is busy / overloaded / timed out: worth trying again or on another model. */
+function isTransient(status: number, body: string) {
+  return status === 500 || status === 502 || status === 503 || status === 504 || /UNAVAILABLE|overloaded|DEADLINE_EXCEEDED/i.test(body);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Call generateContent and return the text.
+ * Google's free tier is often busy (503) or rate-limits one model (429), so this:
+ *  1. tries the configured model (or the last one that worked), retrying once after a short pause if Google is busy,
+ *  2. then moves down a list of other Flash models this key can use,
+ *  3. and stops trying before `deadline` (epoch ms) so the request never runs past the server time limit.
+ */
 export async function generate(
   contents: Content[],
   generationConfig: Record<string, unknown>,
-  timeoutMs = 25_000,
+  opts: { perCallMs?: number; deadline?: number } = {},
 ): Promise<{ text: string; model: string }> {
-  let model = fallbackModel ?? configuredModel();
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const res = await googleFetch(`models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      body: JSON.stringify({ contents, generationConfig }),
-      timeoutMs,
-    });
-    if (res.ok) {
-      const json = await res.json();
-      const parts: { text?: string; thought?: boolean }[] = json?.candidates?.[0]?.content?.parts ?? [];
-      return { text: parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(""), model };
+  const perCallMs = opts.perCallMs ?? 25_000;
+  const deadline = opts.deadline ?? Date.now() + 50_000;
+  const first = lastGoodModel ?? configuredModel();
+  const tried = new Set<string>();
+  let queue = [first];
+  let listed = false;
+  let lastError: GeminiError | null = null;
+
+  const nextModels = async () => {
+    if (listed) return [];
+    listed = true;
+    const ranked = rankFlash(await cachedModels().catch(() => []));
+    return ranked.filter((m) => !tried.has(m)).slice(0, 3);
+  };
+
+  while (true) {
+    let model = queue.shift();
+    if (!model) {
+      queue = await nextModels();
+      model = queue.shift();
+      if (!model) break;
     }
-    const body = await res.text().catch(() => "");
-    console.error("Gemini error", res.status, model, body.slice(0, 500));
-    if (res.status === 404 && attempt === 0) {
-      const next = pickFlash(await listModels().catch(() => []));
-      if (next && next !== model) {
-        console.warn(`Model "${model}" not found; switching to "${next}"`);
-        fallbackModel = model = next;
-        continue;
+    if (tried.has(model)) continue;
+    tried.add(model);
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const remaining = deadline - Date.now();
+      if (remaining < 4_000) {
+        throw lastError ?? new GeminiError("timeout", "Reading the bill took too long. Try again, or enter the lines by hand.");
       }
+      let res: Response;
+      try {
+        res = await googleFetch(`models/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          body: JSON.stringify({ contents, generationConfig }),
+          timeoutMs: Math.min(perCallMs, remaining - 1_000),
+        });
+      } catch (e) {
+        // A slow model: don't wait on it again, move to the next one.
+        if (e instanceof GeminiError && e.code === "timeout") {
+          lastError = e;
+          break;
+        }
+        throw e;
+      }
+      if (res.ok) {
+        const json = await res.json();
+        const parts: { text?: string; thought?: boolean }[] = json?.candidates?.[0]?.content?.parts ?? [];
+        if (model !== lastGoodModel) console.warn(`Gemini: using model "${model}"`);
+        lastGoodModel = model;
+        return { text: parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(""), model };
+      }
+      const body = await res.text().catch(() => "");
+      console.error("Gemini error", res.status, model, body.slice(0, 300));
+      lastError = explainGoogleError(res.status, body, model);
+      if (isTransient(res.status, body)) {
+        if (attempt === 0) {
+          await sleep(1_200); // busy: one short pause, then retry the same model
+          continue;
+        }
+        break; // still busy: next model
+      }
+      if (res.status === 404 || res.status === 429) break; // gone or out of quota on this model: next model
+      throw lastError; // key / setup problems won't be fixed by another model
     }
-    throw explainGoogleError(res.status, body, model);
+    if (lastGoodModel === model) lastGoodModel = null;
   }
-  throw new GeminiError("upstream", "The bill reader had a problem. Try again in a moment.");
+  if (lastError?.code === "upstream") {
+    throw new GeminiError(
+      "upstream",
+      "Google's Gemini servers are busy right now. Try again in a minute, or enter the lines by hand.",
+      lastError.reason,
+      lastError.status,
+    );
+  }
+  throw lastError ?? new GeminiError("upstream", "The bill reader had a problem. Try again in a moment.");
 }
 
 export { configuredModel };

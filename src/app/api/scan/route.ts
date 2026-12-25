@@ -22,11 +22,11 @@ function fail(code: ErrorCode, message: string, status: number) {
   return NextResponse.json({ error: { code, message } }, { status });
 }
 
-async function callGemini(contents: Content[]): Promise<{ raw: string; parsed: ScanResult }> {
+async function callGemini(contents: Content[], deadline: number): Promise<{ raw: string; parsed: ScanResult }> {
   const { text: raw } = await generate(
     contents,
     { temperature: 0, responseMimeType: "application/json", responseSchema: geminiResponseSchema },
-    PER_CALL_TIMEOUT_MS,
+    { perCallMs: PER_CALL_TIMEOUT_MS, deadline },
   );
   let data: unknown;
   try {
@@ -91,7 +91,9 @@ export async function POST(req: Request) {
   };
 
   try {
-    let attempt = await callGemini([first]);
+    // Stay inside the 60 s server limit, retries and model fallbacks included.
+    const deadline = Date.now() + 52_000;
+    let attempt = await callGemini([first], deadline);
     let attempts = 1;
     if (!attempt.parsed.is_bill) {
       return fail("not_bill", "This doesn't look like a bill. Try another photo, or enter the lines by hand.", 422);
@@ -103,7 +105,7 @@ export async function POST(req: Request) {
           first,
           { role: "model", parts: [{ text: attempt.raw }] },
           { role: "user", parts: [{ text: note }] },
-        ]);
+        ], deadline);
         attempts = 2;
         if (retry.parsed.is_bill && score(retry.parsed) <= score(attempt.parsed)) attempt = retry;
       } catch (e) {
