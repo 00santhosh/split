@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { checkBill } from "@/lib/check";
+import { GeminiError, generate, getKey, type Content } from "@/lib/gemini";
 import { SCAN_PROMPT, ScanResultSchema, geminiResponseSchema, scanToLines, type ScanResult } from "@/lib/scan-schema";
 
 // Gemini can take a while on long bills, and we may retry once.
 export const maxDuration = 60;
 
-const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 const PER_CALL_TIMEOUT_MS = 25_000;
 
 const BodySchema = z.object({
@@ -22,70 +22,30 @@ function fail(code: ErrorCode, message: string, status: number) {
   return NextResponse.json({ error: { code, message } }, { status });
 }
 
-type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
-type Content = { role: "user" | "model"; parts: Part[] };
-
-class GeminiError extends Error {
-  constructor(public code: ErrorCode, message: string) {
-    super(message);
-  }
-}
-
 async function callGemini(contents: Content[]): Promise<{ raw: string; parsed: ScanResult }> {
-  const key = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  let res: Response;
-  try {
-    res = await fetch(`${GEMINI_URL}/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key! },
-      body: JSON.stringify({
-        contents,
-        generationConfig: {
-          temperature: 0,
-          responseMimeType: "application/json",
-          responseSchema: geminiResponseSchema,
-        },
-      }),
-      signal: AbortSignal.timeout(PER_CALL_TIMEOUT_MS),
-    });
-  } catch (e) {
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
-      throw new GeminiError("timeout", "Reading the bill took too long. Try again, or enter the lines by hand.");
-    }
-    throw new GeminiError("upstream", "Couldn't reach the bill reader. Check the connection and try again.");
-  }
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => "");
-    console.error("Gemini error", res.status, detail.slice(0, 500));
-    if (res.status === 429) {
-      throw new GeminiError("quota", "The free scan limit is used up for now. Wait a minute (or until tomorrow), or enter the lines by hand.");
-    }
-    if (res.status === 400 && /api key/i.test(detail)) {
-      throw new GeminiError("config", "The Gemini API key is not valid. Check GEMINI_API_KEY on the server.");
-    }
-    if (res.status === 404) {
-      throw new GeminiError("config", `The model "${model}" isn't available. Set GEMINI_MODEL to a current Gemini model.`);
-    }
-    throw new GeminiError("upstream", "The bill reader had a problem. Try again in a moment.");
-  }
-
-  const json = await res.json();
-  const parts: { text?: string; thought?: boolean }[] = json?.candidates?.[0]?.content?.parts ?? [];
-  const raw = parts.filter((p) => p.text && !p.thought).map((p) => p.text).join("");
+  const { text: raw } = await generate(
+    contents,
+    { temperature: 0, responseMimeType: "application/json", responseSchema: geminiResponseSchema },
+    PER_CALL_TIMEOUT_MS,
+  );
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    throw new GeminiError("bad_output", "The bill reader returned something unexpected. Try again, or enter the lines by hand.");
+    throw new ScanFail("bad_output", "The bill reader returned something unexpected. Try again, or enter the lines by hand.");
   }
   const parsed = ScanResultSchema.safeParse(data);
   if (!parsed.success) {
     console.error("Scan JSON failed validation", parsed.error.issues.slice(0, 5));
-    throw new GeminiError("bad_output", "The bill reader returned incomplete data. Try again, or enter the lines by hand.");
+    throw new ScanFail("bad_output", "The bill reader returned incomplete data. Try again, or enter the lines by hand.");
   }
   return { raw, parsed: parsed.data };
+}
+
+class ScanFail extends Error {
+  constructor(public code: ErrorCode, message: string) {
+    super(message);
+  }
 }
 
 function mismatchNote(r: ScanResult): string | null {
@@ -118,7 +78,7 @@ export async function POST(req: Request) {
   if (passcode && req.headers.get("x-app-passcode") !== passcode) {
     return fail("unauthorized", "Enter the app passcode to scan bills.", 401);
   }
-  if (!process.env.GEMINI_API_KEY) {
+  if (!getKey()) {
     return fail("config", "Scanning isn't set up yet: GEMINI_API_KEY is missing on the server. You can still enter lines by hand.", 503);
   }
 
@@ -153,6 +113,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ result: attempt.parsed, attempts });
   } catch (e) {
+    if (e instanceof ScanFail) return fail(e.code, e.message, 502);
     if (e instanceof GeminiError) {
       const status = e.code === "timeout" ? 504 : e.code === "quota" ? 429 : e.code === "config" ? 503 : 502;
       return fail(e.code, e.message, status);
