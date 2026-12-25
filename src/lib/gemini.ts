@@ -169,6 +169,15 @@ function isTransient(status: number, body: string) {
   return status === 500 || status === 502 || status === 503 || status === 504 || /UNAVAILABLE|overloaded|DEADLINE_EXCEEDED/i.test(body);
 }
 
+function busyError(e: GeminiError) {
+  return new GeminiError(
+    "upstream",
+    "Google's Gemini servers are busy right now. Try again in a minute, or enter the lines by hand.",
+    e.reason,
+    e.status,
+  );
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -211,6 +220,7 @@ export async function generate(
     for (let attempt = 0; attempt < 2; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining < 4_000) {
+        if (lastError?.code === "upstream") throw busyError(lastError);
         throw lastError ?? new GeminiError("timeout", "Reading the bill took too long. Try again, or enter the lines by hand.");
       }
       let res: Response;
@@ -250,15 +260,40 @@ export async function generate(
     }
     if (lastGoodModel === model) lastGoodModel = null;
   }
-  if (lastError?.code === "upstream") {
-    throw new GeminiError(
-      "upstream",
-      "Google's Gemini servers are busy right now. Try again in a minute, or enter the lines by hand.",
-      lastError.reason,
-      lastError.status,
-    );
-  }
+  if (lastError?.code === "upstream") throw busyError(lastError);
   throw lastError ?? new GeminiError("upstream", "The bill reader had a problem. Try again in a moment.");
+}
+
+export interface ProbeResult {
+  model: string;
+  ok: boolean;
+  httpStatus?: number;
+  googleStatus?: string;
+  reason?: string;
+  /** Google's own message, shortened. Never contains the key. */
+  message?: string;
+  ms: number;
+}
+
+/** One tiny request to one model, no retries: for the health check. */
+export async function probeModel(model: string, timeoutMs = 12_000): Promise<ProbeResult> {
+  const t0 = Date.now();
+  try {
+    const res = await googleFetch(`models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 20 },
+      }),
+      timeoutMs,
+    });
+    const ms = Date.now() - t0;
+    if (res.ok) return { model, ok: true, httpStatus: res.status, ms };
+    const g = parseGoogleError(await res.text().catch(() => ""));
+    return { model, ok: false, httpStatus: res.status, googleStatus: g.status, reason: g.reason, message: g.message.slice(0, 220), ms };
+  } catch (e) {
+    return { model, ok: false, message: e instanceof Error ? e.message : String(e), ms: Date.now() - t0 };
+  }
 }
 
 export { configuredModel };

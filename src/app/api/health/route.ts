@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { GeminiError, configuredModel, generate, keyInfo, listModels, pickFlash, rankFlash } from "@/lib/gemini";
+import { GeminiError, configuredModel, keyInfo, listModels, probeModel, rankFlash } from "@/lib/gemini";
 
 export const maxDuration = 30;
 
 /**
  * Setup check: open /api/health?passcode=YOUR_PASSCODE in a browser.
- * Reports whether the Gemini key is set and accepted, and which model works. Never shows the key.
+ * Reports whether the Gemini key is set and accepted, then tries several models side by side
+ * and shows exactly what Google answered for each. Never shows the key.
  */
 export async function GET(req: Request) {
   const passcode = process.env.APP_PASSCODE?.trim();
@@ -21,6 +22,7 @@ export async function GET(req: Request) {
   const report: Record<string, unknown> = {
     ok: false,
     passcodeSet: !!passcode,
+    serverRegion: process.env.VERCEL_REGION ?? "local",
     key,
     modelConfigured: configuredModel(),
   };
@@ -35,12 +37,10 @@ export async function GET(req: Request) {
   }
 
   // 1. Can the key list models at all?
+  let ranked: string[] = [];
   try {
-    const models = await listModels();
+    ranked = rankFlash(await listModels());
     report.keyAccepted = true;
-    report.flashModelsAvailable = rankFlash(models).slice(0, 8);
-    report.modelConfiguredExists = models.includes(configuredModel());
-    report.bestFlashModel = pickFlash(models);
   } catch (e) {
     report.keyAccepted = false;
     if (e instanceof GeminiError) {
@@ -53,25 +53,22 @@ export async function GET(req: Request) {
     return NextResponse.json(report);
   }
 
-  // 2. Can it actually generate? (tiny request, uses almost no quota)
-  try {
-    const r = await generate(
-      [{ role: "user", parts: [{ text: "Reply with the single word OK." }] }],
-      { temperature: 0, maxOutputTokens: 20 },
-      { perCallMs: 12_000, deadline: Date.now() + 25_000 },
-    );
-    report.modelUsed = r.model;
-    report.testReply = r.text.trim().slice(0, 40);
+  // 2. Try the configured model and the best few Flash models, all at once.
+  const models = [...new Set([configuredModel(), ...ranked.slice(0, 4)])];
+  const results = await Promise.all(models.map((m) => probeModel(m, 15_000)));
+  report.modelTests = results;
+  const working = results.filter((r) => r.ok).map((r) => r.model);
+  report.workingModels = working;
+
+  if (working.length) {
     report.ok = true;
-    report.message = "Gemini is working. Scanning should work.";
-  } catch (e) {
-    if (e instanceof GeminiError) {
-      report.googleReason = e.reason;
-      report.googleHttpStatus = e.status;
-      report.problem = e.message;
-    } else {
-      report.problem = "The test request to Gemini failed.";
-    }
+    report.message = `Gemini is working with: ${working.join(", ")}. Scanning should work.`;
+  } else {
+    const statuses = new Set(results.map((r) => r.httpStatus));
+    report.problem =
+      statuses.size === 1 && statuses.has(503)
+        ? "Every model answered 503 UNAVAILABLE. Send this page to Claude: the messages in modelTests say why."
+        : "No model answered. Send this page to Claude: modelTests shows what Google said for each model.";
   }
   return NextResponse.json(report);
 }
