@@ -32,8 +32,10 @@ No key yet? Use **Try a sample bill** or **enter lines by hand**: everything exc
 | Storage (IndexedDB via Dexie behind `SplitRepository`) | `src/lib/db.ts` |
 | Tab screens with bottom navigation (Home, Splits, People, Settings) | `src/app/(tabs)/*`, `src/components/HomePage.tsx`, `SplitsPage.tsx`, `PeoplePage.tsx`, `SettingsPage.tsx`, `BottomNav.tsx` |
 | Split editor (people, bill, items, assign, summary; no bottom bar) | `src/components/editor/*` |
-| Design tokens (colours, fonts, radii) and shared UI | `src/app/globals.css`, `src/components/ui.tsx` |
-| Spot illustrations (inline SVG, follow light/dark tokens) | `src/components/illustrations.tsx` |
+| Design tokens (light + dark colours, accent tones, gradients, glass button), shared UI | `src/app/globals.css`, `src/components/ui.tsx` |
+| Light / Dark / Same as phone (set before first paint, no flash) | `src/lib/theme.ts`, `src/components/ThemeSync.tsx`, `src/app/layout.tsx` |
+| Per-person bill picture for sharing (drawn on a canvas, sent through the phone's share menu) | `src/lib/share-image.ts`, `src/components/editor/ShareSheet.tsx` |
+| People colours and 3D faces | `src/lib/colors.ts`, `public/3d/` |
 | Test bill fixture | `src/lib/fixtures/dmart-bill.ts` |
 
 ### Rules worth knowing
@@ -41,6 +43,10 @@ No key yet? Use **Try a sample bill** or **enter lines by hand**: everything exc
 - Amounts never touch floating point after parsing. Splits use largest-remainder allocation, so shares always add up to the bill to the paisa. When a line doesn't divide evenly, the odd paisa rotates between people line by line (deterministic).
 - Line values on Indian bills already include GST; tax is never added again. Discounts, round-off and charges added on top are spread in proportion to what each person bought (changeable per line).
 - Untagged lines are shown separately and not counted in anyone's total.
+
+### Credits
+
+3D faces and objects in `public/3d/` are [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, MIT licence (resized to 256 px WebP).
 
 ### Adding accounts / cloud sync later
 

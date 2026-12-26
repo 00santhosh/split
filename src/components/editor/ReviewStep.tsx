@@ -1,6 +1,5 @@
 "use client";
 
-import { CheckCircleIcon, DangerTriangleIcon } from "@solar-icons/react/bold";
 import { AddIcon, MinusIcon } from "@solar-icons/react/linear";
 import { useMemo, useState } from "react";
 import { checkBill } from "@/lib/check";
@@ -8,7 +7,7 @@ import { newId } from "@/lib/id";
 import { formatMoney, paiseToInput, parseRupeeInput } from "@/lib/money";
 import { formatBillDate } from "@/lib/share";
 import type { Line, Split } from "@/lib/types";
-import { Button, Money, ScreenHeading, cx, inputClass, useConfirm } from "../ui";
+import { Button, GradientCard, Money, ScreenHeading, art, cx, inputClass, useConfirm } from "../ui";
 import { LineEditSheet, type EditTarget } from "./LineEditSheet";
 
 export function ReviewStep({
@@ -61,31 +60,29 @@ export function ReviewStep({
       {/* Check banner */}
       {split.lines.length > 0 && (
         check.ok && split.bill.printedGrandTotal != null ? (
-          <div role="status" className="flex items-start gap-3 rounded-card bg-ok-bg p-4 text-ok">
-            <CheckCircleIcon className="size-6 shrink-0" aria-hidden />
-            <p className="pt-0.5 text-[14px] font-semibold">
-              Matches the bill: {items.length} items add up to <span className="money">{formatMoney(check.linesTotal)}</span>.
+          <GradientCard tone="green" art={art.check} artSize={62} role="status" className="animate-rise">
+            <p className="font-display text-[17px] font-bold">Matches the bill</p>
+            <p className="mt-0.5 text-[14px]">
+              {items.length} items add up to <span className="money font-semibold">{formatMoney(check.linesTotal)}</span>.
             </p>
-          </div>
+          </GradientCard>
         ) : !check.ok ? (
-          <div role="alert" className="rounded-card bg-warn-bg p-4">
-            <div className="flex items-start gap-3">
-              <DangerTriangleIcon className="size-6 shrink-0 text-warn" aria-hidden />
-              <div className="space-y-1 pt-0.5">
-                <p className="text-[14px] font-semibold text-warn">The scan doesn’t match the bill</p>
-                <ul className="list-disc space-y-1 pl-4 text-[14px]">
-                  {check.issues.map((i) => (
-                    <li key={i.kind}>{i.message}</li>
-                  ))}
-                </ul>
-                {firstSuspect && (
-                  <a href={`#line-${firstSuspect}`} className="inline-flex min-h-11 items-center text-[14px] font-semibold text-brand-ink underline decoration-dashed underline-offset-4">
-                    Show likely wrong lines ({check.suspectLineIds.length})
-                  </a>
-                )}
-              </div>
-            </div>
-          </div>
+          <GradientCard tone="orange" art={art.warning} artSize={64} role="alert" className="animate-rise">
+            <p className="font-display text-[17px] font-bold">The scan doesn’t match the bill</p>
+            <ul className="mt-1 list-disc space-y-1 pl-4 text-[14px] leading-5">
+              {check.issues.map((i) => (
+                <li key={i.kind}>{i.message}</li>
+              ))}
+            </ul>
+            {firstSuspect && (
+              <a
+                href={`#line-${firstSuspect}`}
+                className="mt-1 inline-flex min-h-11 items-center text-[14px] font-semibold text-white underline decoration-white/70 decoration-dashed underline-offset-4"
+              >
+                Show likely wrong lines ({check.suspectLineIds.length})
+              </a>
+            )}
+          </GradientCard>
         ) : null
       )}
 
@@ -176,13 +173,13 @@ export function ReviewStep({
       </div>
 
       <div className="grid grid-cols-3 gap-2">
-        <Button className="min-h-11 px-2 text-[13px]" icon={<AddIcon className="size-4" />} onClick={() => setEdit({ mode: "new", kind: "item" })}>
+        <Button className="min-h-11 gap-1 px-2 text-[13px]" icon={<AddIcon className="size-4" />} onClick={() => setEdit({ mode: "new", kind: "item" })}>
           Item
         </Button>
-        <Button className="min-h-11 px-2 text-[13px]" icon={<MinusIcon className="size-4" />} onClick={() => setEdit({ mode: "new", kind: "discount" })}>
+        <Button className="min-h-11 gap-1 px-2 text-[13px]" icon={<MinusIcon className="size-4" />} onClick={() => setEdit({ mode: "new", kind: "discount" })}>
           Discount
         </Button>
-        <Button className="min-h-11 px-2 text-[13px]" icon={<AddIcon className="size-4" />} onClick={() => setEdit({ mode: "new", kind: "charge" })}>
+        <Button className="min-h-11 gap-1 px-2 text-[13px]" icon={<AddIcon className="size-4" />} onClick={() => setEdit({ mode: "new", kind: "charge" })}>
           Charge
         </Button>
       </div>

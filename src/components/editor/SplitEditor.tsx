@@ -109,8 +109,8 @@ function Editor() {
                       <span
                         className={cx(
                           "inline-flex size-6 items-center justify-center rounded-full font-display text-xs font-semibold",
-                          isCurrent && "bg-brand-2 text-white ring-4 ring-brand-tint-2",
-                          passed && "bg-brand text-white",
+                          isCurrent && "grad-brand ring-4 ring-brand-tint-2 animate-pop",
+                          passed && "grad-brand",
                           !isCurrent && !passed && "border-[1.5px] border-line-strong bg-surface text-ink-2",
                         )}
                       >

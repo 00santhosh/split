@@ -1,12 +1,13 @@
 "use client";
 
-import { DownloadMinimalisticIcon, ShieldCheckIcon, UploadMinimalisticIcon, UserIcon } from "@solar-icons/react/bold";
+import { DownloadMinimalisticIcon, MoonIcon, ShieldCheckIcon, SmartphoneIcon, SunIcon, UploadMinimalisticIcon, UserIcon } from "@solar-icons/react/bold";
 import { AltArrowRightIcon } from "@solar-icons/react/linear";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { repo, type BackupFile } from "@/lib/db";
 import { readMyName, saveMyName } from "@/lib/history";
-import { AppProviders, Card, IconTile, SectionTitle, TitleBar, inputClass, useConfirm, useToast } from "./ui";
+import { readThemePref, saveThemePref, type ThemePref } from "@/lib/theme";
+import { AppProviders, Card, IconTile, SectionTitle, TitleBar, cx, inputClass, useConfirm, useToast } from "./ui";
 
 export function SettingsPage() {
   const { bfcacheId } = useRouter();
@@ -27,6 +28,47 @@ function RowButton({ icon, title, text, onClick }: { icon: ReactNode; title: str
       </span>
       <AltArrowRightIcon className="size-4 shrink-0 text-ink-3" aria-hidden />
     </button>
+  );
+}
+
+const THEMES: { value: ThemePref; label: string; icon: ReactNode }[] = [
+  { value: "light", label: "Light", icon: <SunIcon className="size-6" /> },
+  { value: "dark", label: "Dark", icon: <MoonIcon className="size-6" /> },
+  { value: "system", label: "Same as phone", icon: <SmartphoneIcon className="size-6" /> },
+];
+
+/** Light / Dark / Same as phone. Saved on this phone and applied at once. */
+function ThemePicker() {
+  const [pref, setPref] = useState<ThemePref | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => setPref(readThemePref()), 0);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <div role="radiogroup" aria-labelledby="look-heading" className="grid grid-cols-3 gap-2">
+      {THEMES.map((t) => {
+        const on = pref === t.value;
+        return (
+          <button
+            key={t.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => {
+              setPref(t.value);
+              saveThemePref(t.value);
+            }}
+            className={cx(
+              "flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[13px] font-semibold transition-colors",
+              on ? "grad-brand animate-pop shadow-pop" : "border border-card-border bg-surface text-ink-2 shadow-card hover:border-line-strong",
+            )}
+          >
+            <span className={on ? "" : "text-brand-ink"}>{t.icon}</span>
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -100,6 +142,11 @@ function Settings() {
           </Card>
         </section>
 
+        <section aria-labelledby="look-heading" className="space-y-3">
+          <SectionTitle id="look-heading">Look</SectionTitle>
+          <ThemePicker />
+        </section>
+
         <section aria-labelledby="backup-heading" className="space-y-3">
           <SectionTitle id="backup-heading">Backup</SectionTitle>
           <Card className="divide-y divide-line overflow-hidden">
@@ -141,6 +188,13 @@ function Settings() {
               <p>When you scan, the bill photo is sent to Google Gemini to read the lines. This app’s server doesn’t keep it, but on Gemini’s free tier Google may use it to improve its services.</p>
             </div>
           </Card>
+          <p className="px-1 text-xs text-ink-3">
+            3D faces and objects are{" "}
+            <a href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noreferrer" className="font-semibold text-brand-ink underline underline-offset-2">
+              Fluent Emoji
+            </a>{" "}
+            by Microsoft, used under the MIT licence.
+          </p>
         </section>
       </main>
     </div>

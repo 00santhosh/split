@@ -1,32 +1,14 @@
 "use client";
 
-import { AltArrowDownIcon, ChatRoundDotsIcon, CopyIcon } from "@solar-icons/react/linear";
-import { useMemo } from "react";
-import { UNTAGGED_COLOR, personColor } from "@/lib/colors";
+import { AltArrowDownIcon, ShareIcon } from "@solar-icons/react/linear";
+import { useMemo, useState } from "react";
+import { UNTAGGED_COLOR, gradientCss, personColor, personGradient } from "@/lib/colors";
 import { formatMoney } from "@/lib/money";
 import { computeSummary, splitStatus, type PersonSummary } from "@/lib/split";
-import { formatBillDate, shareText } from "@/lib/share";
+import { formatBillDate } from "@/lib/share";
 import type { Split } from "@/lib/types";
-import { ReceiptDoneArt } from "../illustrations";
-import { Avatar, Button, Field, Money, SectionTitle, StatusBadge, cx, inputClass, useToast } from "../ui";
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    // Older browsers / http: fall back to a hidden textarea.
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    ta.remove();
-    return ok;
-  }
-}
+import { Avatar, Button, Field, GradientCard, Money, SectionTitle, StatusBadge, art, cx, inputClass } from "../ui";
+import { ShareSheet } from "./ShareSheet";
 
 export function SummaryStep({
   split,
@@ -37,61 +19,44 @@ export function SummaryStep({
   update: (fn: (s: Split) => Split) => void;
   onDone: () => void;
 }) {
-  const toast = useToast();
+  const [sharing, setSharing] = useState<PersonSummary | null>(null);
   const summary = useMemo(() => computeSummary(split), [split]);
   const status = splitStatus(split, summary);
   const payer = split.people.find((p) => p.id === split.payerId);
   const debtors = summary.people.filter((p) => p.personId !== split.payerId);
   const name = (id: string) => split.people.find((p) => p.id === id)?.name ?? "";
-  const color = (id: string) => personColor(split.people.find((p) => p.id === id)?.colorIndex ?? 0);
-
-  const copy = async (ps: PersonSummary) => {
-    const ok = await copyText(shareText(split, ps));
-    toast(ok ? `Copied ${name(ps.personId)}'s summary` : "Couldn't copy. Long-press to copy instead.");
-  };
-
-  const whatsapp = (ps: PersonSummary) => {
-    window.open(`https://wa.me/?text=${encodeURIComponent(shareText(split, ps))}`, "_blank", "noopener");
-  };
+  const person = (id: string) => split.people.find((p) => p.id === id) ?? { id, name: "", colorIndex: 0 };
+  const color = (id: string) => personColor(person(id).colorIndex);
+  const date = formatBillDate(split.bill.billDate);
 
   const allTagged = summary.untagged === 0 && summary.untaggedLineCount === 0 && summary.billTotal > 0;
   const barTotal = summary.people.reduce((s, p) => s + Math.max(0, p.total), 0) + Math.max(0, summary.untagged);
 
   return (
     <div className="space-y-5">
-      {allTagged ? (
-        <div className="flex flex-col items-center text-center">
-          <ReceiptDoneArt size={140} />
-          <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em]">Bill split!</h2>
-          <p className="mt-1 text-[14px] text-ink-2">Here’s what everyone owes {payer?.name}.</p>
-        </div>
-      ) : (
-        <div>
-          <h2 className="font-display text-2xl font-semibold leading-8 tracking-[-0.04em]">Summary</h2>
-          <p className="mt-1 text-[14px] text-ink-2">Some lines aren’t tagged yet, so these totals may still change.</p>
-        </div>
-      )}
-
-      <div className="flex items-start justify-between gap-3 rounded-card border border-card-border bg-tile-1 p-4">
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-bold">{split.title}</p>
-          <p className="text-xs text-ink-2">
-            {[
-              !split.title.includes(formatBillDate(split.bill.billDate)) && formatBillDate(split.bill.billDate),
-              `${summary.itemLineCount} item${summary.itemLineCount === 1 ? "" : "s"}`,
-              payer && `${payer.name} paid`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          <div className="mt-2">
-            <StatusBadge status={status} />
+      <GradientCard tone={allTagged ? "purple" : "orange"} art={allTagged ? art.party : art.hourglass} artSize={96}>
+        <p className="font-display text-[22px] font-extrabold leading-7 tracking-[-0.02em]">{allTagged ? "Bill split!" : "Almost there"}</p>
+        <p className="mt-1 text-[13px] text-white/90">
+          {allTagged ? `Here’s what everyone owes ${payer?.name ?? ""}.` : "Some lines aren’t tagged yet, so these totals may still change."}
+        </p>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-semibold">{split.title}</p>
+            <p className="text-xs text-white/85">
+              {[
+                date && !split.title.includes(date) && date,
+                `${summary.itemLineCount} item${summary.itemLineCount === 1 ? "" : "s"}`,
+                payer && `${payer.name} paid`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </div>
+          <Money value={summary.billTotal} className="font-display text-xl font-extrabold" />
         </div>
-        <div className="text-right">
-          <p className="text-xs text-ink-2">Bill total</p>
-          <Money value={summary.billTotal} className="font-display text-lg font-bold" />
-        </div>
+      </GradientCard>
+      <div className="-mt-2 flex justify-end">
+        <StatusBadge status={status} />
       </div>
 
       {summary.untagged !== 0 && (
@@ -112,41 +77,39 @@ export function SummaryStep({
           const paid = !!split.paid[ps.personId];
           return (
             <li key={ps.personId} className="rounded-card border border-card-border bg-surface p-4 shadow-card">
-              <div>
-                <p className="flex items-center gap-2 text-[14px] text-ink-2">
-                  <Avatar name={name(ps.personId)} color={color(ps.personId)} size="sm" />
-                  <span>
-                    <span className="font-semibold text-ink">{name(ps.personId)}</span> owes {payer?.name}
+              <div className="flex items-center gap-3">
+                <Avatar person={person(ps.personId)} size="lg" />
+                <p className="min-w-0 text-[14px] text-ink-2">
+                  <span className="font-semibold text-ink">{name(ps.personId)}</span> owes {payer?.name}
+                  <span
+                    className={cx("money block font-display text-[30px] font-extrabold leading-9 tracking-[-0.03em]", paid ? "text-ink-3 line-through decoration-2" : "bg-clip-text text-transparent")}
+                    style={paid ? undefined : { backgroundImage: gradientCss(personGradient(person(ps.personId).colorIndex)) }}
+                  >
+                    {formatMoney(ps.total)}
                   </span>
                 </p>
-                <p className={cx("money mt-2 font-display text-[34px] font-extrabold leading-10 tracking-[-0.03em]", paid ? "text-ink-3 line-through decoration-2" : "text-brand-ink")}>
-                  {formatMoney(ps.total)}
-                </p>
-                <div className="mt-3 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={paid}
-                    onClick={() => update((s) => ({ ...s, paid: { ...s.paid, [ps.personId]: !paid } }))}
-                    className={cx(
-                      "col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[14px] font-semibold transition-colors",
-                      paid ? "bg-ok-bg text-ok" : "bg-surface ring-1 ring-inset ring-line-strong hover:ring-ink-3",
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={paid}
+                  onClick={() => update((s) => ({ ...s, paid: { ...s.paid, [ps.personId]: !paid } }))}
+                  className={cx(
+                    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-[14px] font-semibold transition-colors",
+                    paid ? "bg-ok-bg text-ok" : "bg-surface ring-1 ring-inset ring-line-strong hover:ring-ink-3",
+                  )}
+                >
+                  <span className={cx("inline-flex size-5 items-center justify-center rounded-full border-2", paid ? "border-ok-fill bg-ok-fill" : "border-line-strong")} aria-hidden>
+                    {paid && (
+                      <svg viewBox="0 0 24 24" className="size-3.5 text-white" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M6 12.5l4 4 8-9" /></svg>
                     )}
-                  >
-                    <span className={cx("inline-flex size-5 items-center justify-center rounded-full border-2", paid ? "border-ok-fill bg-ok-fill" : "border-line-strong")} aria-hidden>
-                      {paid && (
-                        <svg viewBox="0 0 24 24" className="size-3.5 text-white" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M6 12.5l4 4 8-9" /></svg>
-                      )}
-                    </span>
-                    {paid ? "Paid" : "Not paid"}
-                  </button>
-                  <Button className="min-h-11 px-4 text-[14px]" icon={<CopyIcon className="size-[18px]" />} onClick={() => copy(ps)}>
-                    Copy
-                  </Button>
-                  <Button className="min-h-11 px-4 text-[14px]" icon={<ChatRoundDotsIcon className="size-[18px]" />} onClick={() => whatsapp(ps)}>
-                    WhatsApp
-                  </Button>
-                </div>
+                  </span>
+                  {paid ? "Paid" : "Not paid"}
+                </button>
+                <Button variant="primary" className="px-4 text-[14px]" icon={<ShareIcon className="size-[18px]" />} onClick={() => setSharing(ps)}>
+                  Share bill
+                </Button>
               </div>
             </li>
           );
@@ -186,7 +149,7 @@ export function SummaryStep({
         {summary.people.map((ps) => (
           <details key={ps.personId} className="group rounded-card border border-card-border bg-surface shadow-card">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-card p-3 pr-4">
-              <Avatar name={name(ps.personId)} color={color(ps.personId)} />
+              <Avatar person={person(ps.personId)} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14px] font-semibold">{name(ps.personId)}</span>
                 {ps.personId === split.payerId && <span className="block text-xs text-ink-2">paid the bill</span>}
@@ -231,6 +194,7 @@ export function SummaryStep({
         </Button>
         <p className="text-center text-[13px] text-ink-2">Changes save automatically. You can come back and edit any time.</p>
       </section>
+      <ShareSheet split={split} person={sharing} onClose={() => setSharing(null)} />
     </div>
   );
 }
@@ -257,7 +221,7 @@ export function OwesBar({ split }: { split: Split }) {
           return (
             <div key={ps.personId} className="min-w-0 shrink-0">
               <p className="flex items-center gap-1.5 text-xs text-ink-2">
-                <span className="size-2 rounded-full" style={{ background: personColor(p?.colorIndex ?? 0) }} aria-hidden />
+                {p && <Avatar person={p} size="xs" />}
                 {p?.name} owes {payer?.name}
               </p>
               <Money value={ps.total} className="font-display text-xl font-extrabold tracking-[-0.02em] text-brand-ink" />

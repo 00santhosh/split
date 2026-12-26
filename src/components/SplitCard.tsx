@@ -1,13 +1,12 @@
 "use client";
 
-import { BillListIcon, CheckCircleIcon } from "@solar-icons/react/bold";
+import { CheckCircleIcon } from "@solar-icons/react/bold";
 import { AltArrowRightIcon, TrashBinMinimalisticIcon } from "@solar-icons/react/linear";
 import Link from "next/link";
-import { personColor } from "@/lib/colors";
 import { splitDate, type SplitRow } from "@/lib/history";
 import type { Split } from "@/lib/types";
 import { formatMoney } from "@/lib/money";
-import { IconButton, IconTile, Money, StatusBadge, cx } from "./ui";
+import { Art3D, Avatar, IconButton, Money, StatusBadge, art, cx } from "./ui";
 
 /** "29 Nov 2026 · Ravi paid", skipping the date when the title already has it. */
 function metaLine(split: Split) {
@@ -25,9 +24,9 @@ export function SplitRowLink({ row }: { row: SplitRow }) {
         href={`/split?id=${split.id}`}
         className="flex items-center gap-3 rounded-card border border-card-border bg-surface p-3 pr-2 shadow-card hover:border-line-strong"
       >
-        <IconTile>
-          <BillListIcon className="size-6" />
-        </IconTile>
+        <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft">
+          <Art3D src={art.receipt} size={30} />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold">{split.title}</span>
           <span className="block truncate text-xs text-ink-2">{metaLine(split)}</span>
@@ -57,9 +56,9 @@ export function SplitCard({
   return (
     <li className="rounded-card border border-card-border bg-surface shadow-card">
       <Link href={`/split?id=${split.id}`} className="flex items-start gap-3 rounded-t-card p-4 pb-3">
-        <IconTile>
-          <BillListIcon className="size-6" />
-        </IconTile>
+        <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-soft">
+          <Art3D src={art.receipt} size={30} />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold">{split.title}</span>
           <span className="block truncate text-xs text-ink-2">{metaLine(split)}</span>
@@ -88,13 +87,7 @@ export function SplitCard({
                   paid ? "bg-ok-bg text-ok" : "bg-surface-2 ring-1 ring-inset ring-line hover:ring-line-strong",
                 )}
               >
-                <span
-                  aria-hidden
-                  className="inline-flex size-7 items-center justify-center rounded-full text-xs font-bold text-white"
-                  style={{ background: personColor(p?.colorIndex ?? 0) }}
-                >
-                  {p?.name.charAt(0).toUpperCase()}
-                </span>
+                {p && <Avatar person={p} size="sm" />}
                 <span className="font-semibold">{p?.name}</span>
                 <Money value={d.total} />
                 {paid ? (

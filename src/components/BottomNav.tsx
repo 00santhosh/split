@@ -23,12 +23,12 @@ const TABS = [
   { href: "/settings", label: "Settings", on: SettingsOn, off: SettingsOff },
 ] as const;
 
-/** Four-tab bar along the bottom of the main screens. Hidden inside the split editor. */
+/** Floating four-tab bar, like a soft pill; the current tab sits in a raised white capsule. Hidden inside the split editor. */
 export function BottomNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="nav-surface fixed inset-x-0 bottom-0 z-40 border-t-[0.5px] border-line-strong pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto flex max-w-2xl items-end px-3 pt-2 pb-2">
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(10px,env(safe-area-inset-bottom))]">
+      <ul className="mx-auto flex max-w-md items-center gap-1 rounded-[28px] border border-card-border bg-[var(--nav-bg)] p-1.5 shadow-pop backdrop-blur-xl">
         {TABS.map((t) => {
           const active = t.href === "/" ? path === "/" : path.startsWith(t.href);
           const Icon = active ? t.on : t.off;
@@ -38,11 +38,11 @@ export function BottomNav() {
                 href={t.href}
                 aria-current={active ? "page" : undefined}
                 className={cx(
-                  "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-xs",
-                  active ? "font-semibold text-brand-ink" : "font-medium text-ink-3 hover:text-ink",
+                  "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-[22px] text-xs transition-colors",
+                  active ? "bg-[var(--nav-pill)] font-semibold text-ink shadow-card" : "font-medium text-ink-3 hover:text-ink",
                 )}
               >
-                <Icon className="size-7" />
+                <Icon className={cx("size-6", active && "text-brand-ink")} />
                 {t.label}
               </Link>
             </li>

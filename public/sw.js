@@ -1,5 +1,5 @@
 // Offline support: the app shell works without a network; scanning still needs one.
-const VERSION = "split-v2";
+const VERSION = "split-v3";
 const SHELL = ["/", "/split", "/splits", "/people", "/settings", "/manifest.webmanifest", "/pwa-icon/192", "/pwa-icon/512"];
 
 self.addEventListener("install", (event) => {
@@ -33,8 +33,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Built assets have hashed names, so cache-first is safe.
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/pwa-icon/")) {
+  // Built assets have hashed names and the 3D art never changes within a version, so cache-first is safe.
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/pwa-icon/") || url.pathname.startsWith("/3d/")) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>

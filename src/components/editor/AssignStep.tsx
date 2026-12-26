@@ -2,7 +2,7 @@
 
 import { LayersIcon, RestartIcon, UsersGroupRoundedIcon } from "@solar-icons/react/linear";
 import { useMemo } from "react";
-import { SPLIT_COLOR, UNTAGGED_COLOR, personColor } from "@/lib/colors";
+import { SPLIT_COLOR, SPLIT_GRADIENT, UNTAGGED_COLOR, personColor, personGradient } from "@/lib/colors";
 import { computeSummary, isLineUntagged, leftoverUnits, resetAssignments, splitAllUntagged } from "@/lib/split";
 import type { Assignment, Line, Split, SplitPerson } from "@/lib/types";
 import { Avatar, Button, Card, Chip, Money, ScreenHeading, Stepper, cx, useConfirm } from "../ui";
@@ -136,21 +136,22 @@ function LineCard({
 
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Who had ${line.name}`}>
           {line.kind !== "item" && (
-            <Chip color={SPLIT_COLOR} selected={a.type === "proportional"} onClick={() => onChange({ type: "proportional" })}>
+            <Chip gradient={SPLIT_GRADIENT} icon={<UsersGroupRoundedIcon className="size-[18px]" />} selected={a.type === "proportional"} onClick={() => onChange({ type: "proportional" })}>
               By share
             </Chip>
           )}
           {people.map((p) => (
             <Chip
               key={p.id}
-              color={personColor(p.colorIndex)}
+              gradient={personGradient(p.colorIndex)}
+              avatar={p}
               selected={a.type === "person" && a.personId === p.id}
               onClick={() => onChange(a.type === "person" && a.personId === p.id ? clear : { type: "person", personId: p.id })}
             >
               {p.name}
             </Chip>
           ))}
-          <Chip color={SPLIT_COLOR} selected={a.type === "split"} onClick={() => onChange(a.type === "split" ? clear : { type: "split", personIds: allIds })}>
+          <Chip gradient={SPLIT_GRADIENT} icon={<UsersGroupRoundedIcon className="size-[18px]" />} selected={a.type === "split"} onClick={() => onChange(a.type === "split" ? clear : { type: "split", personIds: allIds })}>
             Split
           </Chip>
           {canUnits && (
@@ -160,7 +161,7 @@ function LineCard({
               onClick={() => onChange(a.type === "units" ? { type: "none" } : { type: "units", units: {}, sharedWith: [] })}
               className={cx(
                 "inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-medium transition-colors",
-                a.type === "units" ? "bg-brand text-white" : "border border-line bg-surface shadow-xs hover:border-line-strong",
+                a.type === "units" ? "grad-brand animate-pop shadow-pop" : "border border-line bg-surface shadow-xs hover:border-line-strong",
               )}
             >
               <LayersIcon className="size-[18px]" aria-hidden />
@@ -176,7 +177,8 @@ function LineCard({
               {people.map((p) => (
                 <Chip
                   key={p.id}
-                  color={personColor(p.colorIndex)}
+                  gradient={personGradient(p.colorIndex)}
+                  avatar={p}
                   selected={a.personIds.includes(p.id)}
                   onClick={() => {
                     const next = toggleSharer(a.personIds, p.id);
@@ -220,7 +222,7 @@ function UnitsEditor({
         return (
           <div key={p.id} className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
-              <Avatar name={p.name} color={personColor(p.colorIndex)} size="sm" />
+              <Avatar person={p} size="sm" />
               <span className="truncate">{p.name}</span>
             </span>
             <Stepper label={p.name} value={n} max={n + left} onChange={(v) => onChange({ ...a, units: { ...a.units, [p.id]: v } })} />
@@ -234,7 +236,7 @@ function UnitsEditor({
           </p>
           <div className="flex flex-wrap gap-2">
             {people.map((p) => (
-              <Chip key={p.id} color={personColor(p.colorIndex)} selected={a.sharedWith.includes(p.id)} onClick={() => onChange({ ...a, sharedWith: toggleSharer(a.sharedWith, p.id) })}>
+              <Chip key={p.id} gradient={personGradient(p.colorIndex)} avatar={p} selected={a.sharedWith.includes(p.id)} onClick={() => onChange({ ...a, sharedWith: toggleSharer(a.sharedWith, p.id) })}>
                 {p.name}
               </Chip>
             ))}

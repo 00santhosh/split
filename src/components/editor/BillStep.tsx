@@ -1,26 +1,15 @@
 "use client";
 
-import {
-  BillListIcon,
-  CameraIcon,
-  ChecklistMinimalisticIcon,
-  DangerTriangleIcon,
-  GalleryRoundIcon,
-  PenNewSquareIcon,
-  ScannerIcon,
-  UsersGroupRoundedIcon,
-  WiFiRouterMinimalisticIcon,
-} from "@solar-icons/react/bold";
+import { CameraIcon, ChecklistMinimalisticIcon, ScannerIcon, UsersGroupRoundedIcon } from "@solar-icons/react/bold";
 import { AltArrowRightIcon, CloseIcon } from "@solar-icons/react/linear";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { DMART_BILL } from "@/lib/fixtures/dmart-bill";
 import { compressImage } from "@/lib/image";
 import { ScanError, scanBill } from "@/lib/scan-client";
 import { scanToLines, type ScanResult } from "@/lib/scan-schema";
 import { defaultTitle } from "@/lib/share";
 import type { Split } from "@/lib/types";
-import { ScanBillArt } from "../illustrations";
-import { Button, Card, IconButton, IconDisc, IconTile, ScreenHeading, SectionTitle, Spinner, Timeline, useConfirm } from "../ui";
+import { Art3D, Button, Card, GradientCard, IconButton, IconTile, ScreenHeading, SectionTitle, Spinner, Timeline, art, cx, useConfirm } from "../ui";
 
 const MAX_PHOTOS = 4;
 
@@ -122,7 +111,11 @@ export function BillStep({
   if (busy === "scan") {
     return (
       <div className="flex flex-col items-center gap-5 pt-2 text-center" role="status">
-        <ScanBillArt />
+        <div className="relative mt-2 flex size-40 items-center justify-center rounded-full bg-brand-soft">
+          <span aria-hidden className="absolute inset-3 animate-ping rounded-full bg-brand-tint-2 [animation-duration:2.2s]" />
+          <Art3D src={art.receipt} size={104} className="relative animate-float" />
+          <Art3D src={art.search} size={56} className="absolute! -right-1 bottom-2 rotate-[-12deg]" />
+        </div>
         <div className="space-y-2">
           <h2 className="font-display text-2xl font-bold tracking-[-0.03em]">Reading your bill…</h2>
           <p className="text-[14px] text-ink-2">Usually 10–30 seconds. Keep this screen open.</p>
@@ -154,20 +147,20 @@ export function BillStep({
 
       <div className="space-y-3">
         <div className="grid grid-cols-3 gap-3">
-          <OptionTile icon={<CameraIcon className="size-6" />} label="Use camera" disabled={!!busy || full} onClick={() => cameraRef.current?.click()} />
-          <OptionTile icon={<GalleryRoundIcon className="size-6" />} label="Gallery" disabled={!!busy || full} onClick={() => uploadRef.current?.click()} />
-          <OptionTile icon={<PenNewSquareIcon className="size-6" />} label="Type it in" onClick={onManual} />
+          <OptionTile src={art.camera} tint="bg-blue-soft" label="Use camera" disabled={!!busy || full} onClick={() => cameraRef.current?.click()} />
+          <OptionTile src={art.picture} tint="bg-pink-soft" label="Gallery" disabled={!!busy || full} onClick={() => uploadRef.current?.click()} />
+          <OptionTile src={art.memo} tint="bg-orange-soft" label="Type it in" onClick={onManual} />
         </div>
         <button
           type="button"
           onClick={useSample}
           className="flex w-full items-center gap-3 rounded-card border border-card-border bg-surface px-3 py-4 text-left shadow-card hover:border-line-strong"
         >
-          <IconTile className="size-8 rounded-lg">
-            <BillListIcon className="size-5" />
-          </IconTile>
+          <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl bg-green-soft">
+            <Art3D src={art.cart} size={30} />
+          </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-medium">Try a sample bill</span>
+            <span className="block text-[14px] font-semibold">Try a sample bill</span>
             <span className="block text-[11px] text-ink-2">A supermarket bill, to see how splitting works</span>
           </span>
           <AltArrowRightIcon className="size-4 shrink-0 text-ink-3" aria-hidden />
@@ -195,16 +188,20 @@ export function BillStep({
       )}
 
       {error && (
-        <div role="alert" className="rounded-card bg-warn-bg p-4 text-ink">
-          <div className="flex gap-3">
-            {error.code === "offline" ? <WiFiRouterMinimalisticIcon className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden /> : <DangerTriangleIcon className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />}
-            <p className="text-[14px]">{error.message}</p>
-          </div>
+        <GradientCard tone="orange" art={art.warning} artSize={72} role="alert">
+          <p className="font-display text-[17px] font-bold">{error.code === "offline" ? "You’re offline" : "Couldn’t scan that"}</p>
+          <p className="mt-1 text-[14px] leading-5 text-white">{error.message}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {photos.length > 0 && error.code !== "config" && <Button variant="outline" className="min-h-11" onClick={scan}>Try again</Button>}
-            <Button variant="outline" className="min-h-11" onClick={onManual}>Enter by hand</Button>
+            {photos.length > 0 && error.code !== "config" && (
+              <button type="button" className={errBtn} onClick={scan}>
+                Try again
+              </button>
+            )}
+            <button type="button" className={errBtn} onClick={onManual}>
+              Enter by hand
+            </button>
           </div>
-        </div>
+        </GradientCard>
       )}
 
       {(photos.length > 0 || split.lines.length > 0) && (
@@ -247,16 +244,20 @@ export function BillStep({
   );
 }
 
-function OptionTile({ icon, label, onClick, disabled }: { icon: ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
+const errBtn = "inline-flex min-h-11 items-center rounded-full bg-white px-4 text-[14px] font-semibold text-[#8f3008] shadow-xs hover:bg-white/90";
+
+function OptionTile({ src, tint, label, onClick, disabled }: { src: string; tint: string; label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex flex-col items-center justify-center gap-2 rounded-card border border-card-border bg-surface px-2 py-5 shadow-card hover:border-line-strong disabled:opacity-45"
+      className="group flex flex-col items-center justify-center gap-2 rounded-card border border-card-border bg-surface px-2 py-4 shadow-card transition-transform hover:border-line-strong active:scale-[0.97] disabled:opacity-45"
     >
-      <IconDisc>{icon}</IconDisc>
-      <span className="text-[13px] font-medium leading-4">{label}</span>
+      <span aria-hidden className={cx("inline-flex size-14 items-center justify-center rounded-2xl", tint)}>
+        <Art3D src={src} size={40} className="transition-transform group-hover:scale-110" />
+      </span>
+      <span className="text-[13px] font-semibold leading-4">{label}</span>
     </button>
   );
 }

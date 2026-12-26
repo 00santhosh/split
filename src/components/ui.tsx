@@ -3,6 +3,7 @@
 import { AltArrowLeftIcon, CloseIcon, MinusIcon, AddIcon } from "@solar-icons/react/linear";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { avatarSrc, gradientCss, personColor } from "@/lib/colors";
 import { formatMoney, type Paise } from "@/lib/money";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
@@ -13,9 +14,9 @@ export function cx(...parts: (string | false | null | undefined)[]) {
 
 type Variant = "primary" | "outline" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white shadow-xs hover:bg-brand-2 disabled:opacity-40",
-  outline: "border border-brand-ink bg-surface text-brand-ink hover:bg-brand-tint disabled:opacity-40",
-  secondary: "bg-brand-tint text-brand-ink hover:bg-brand-tint-2 disabled:opacity-40",
+  primary: "btn-glass disabled:opacity-45 disabled:shadow-none",
+  outline: "border-2 border-brand-pill bg-surface text-brand-ink shadow-xs hover:border-brand-2 disabled:opacity-40",
+  secondary: "bg-brand-soft text-brand-ink hover:bg-brand-pill disabled:opacity-40",
   ghost: "text-brand-ink hover:bg-brand-tint disabled:opacity-40",
   danger: "bg-danger text-white hover:opacity-90 disabled:opacity-40",
 };
@@ -23,7 +24,7 @@ const variants: Record<Variant, string> = {
 /** Shared look for buttons and button-styled links. */
 export function buttonClass(variant: Variant = "secondary", className?: string) {
   return cx(
-    "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed",
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-[box-shadow,background-color,border-color] disabled:cursor-not-allowed [&>svg]:shrink-0",
     variants[variant],
     className,
   );
@@ -93,12 +94,46 @@ export function IconTile({ children, className }: { children: ReactNode; classNa
   );
 }
 
-/** Initial in a coloured circle, for a person. */
-export function Avatar({ name, color, size = "md" }: { name: string; color: string; size?: "sm" | "md" | "lg" }) {
-  const s = { sm: "size-7 text-xs", md: "size-10 text-[15px]", lg: "size-12 text-lg" }[size];
+/** A 3D picture (people and objects from Fluent Emoji). Decorative unless given alt text. */
+export function Art3D({ src, size, className, alt = "" }: { src: string; size: number; className?: string; alt?: string }) {
   return (
-    <span aria-hidden className={cx("inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white", s)} style={{ background: color }}>
-      {name.trim().charAt(0).toUpperCase() || "?"}
+    // eslint-disable-next-line @next/next/no-img-element -- small static artwork, no optimisation needed
+    <img src={src} alt={alt} width={size} height={size} draggable={false} className={cx("select-none", className)} aria-hidden={alt ? undefined : true} />
+  );
+}
+
+export const art = {
+  receipt: "/3d/o-receipt.webp",
+  camera: "/3d/o-camera.webp",
+  memo: "/3d/o-memo.webp",
+  moneybag: "/3d/o-moneybag.webp",
+  wings: "/3d/o-wings.webp",
+  party: "/3d/o-party.webp",
+  check: "/3d/o-check.webp",
+  cart: "/3d/o-cart.webp",
+  sparkles: "/3d/o-sparkles.webp",
+  gear: "/3d/o-gear.webp",
+  search: "/3d/o-search.webp",
+  warning: "/3d/o-warning.webp",
+  hourglass: "/3d/o-hourglass.webp",
+  handshake: "/3d/o-handshake.webp",
+  coin: "/3d/o-coin.webp",
+  picture: "/3d/o-picture.webp",
+} as const;
+
+type AvatarPerson = { id: string; name: string; colorIndex: number; avatar?: number };
+
+/** A person's 3D face on a soft tint of their colour. */
+export function Avatar({ person, size = "md", ring, className }: { person: AvatarPerson; size?: "xs" | "sm" | "md" | "lg" | "xl"; ring?: boolean; className?: string }) {
+  const px = { xs: 24, sm: 30, md: 40, lg: 52, xl: 64 }[size];
+  const c = personColor(person.colorIndex);
+  return (
+    <span
+      aria-hidden
+      className={cx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full", ring && "ring-[2.5px] ring-surface", className)}
+      style={{ width: px, height: px, background: `color-mix(in srgb, ${c} 22%, var(--surface))` }}
+    >
+      <Art3D src={avatarSrc(person)} size={Math.round(px * 0.86)} className="translate-y-[6%]" />
     </span>
   );
 }
@@ -153,7 +188,7 @@ export function Timeline({ steps, numbered }: { steps: TimelineStep[]; numbered?
           <li key={s.title} className="flex gap-3">
             <div className="flex flex-col items-center gap-1 pb-1" aria-hidden>
               {numbered ? (
-                <span className="inline-flex size-6 items-center justify-center rounded-full bg-brand font-display text-xs font-semibold text-white">{i + 1}</span>
+                <span className="grad-brand inline-flex size-6 items-center justify-center rounded-full font-display text-xs font-semibold">{i + 1}</span>
               ) : state === "done" ? (
                 <span className="inline-flex size-6 items-center justify-center rounded-full bg-ok-fill text-white">
                   <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d="M6 12.5l4 4 8-9" /></svg>
@@ -171,7 +206,7 @@ export function Timeline({ steps, numbered }: { steps: TimelineStep[]; numbered?
                 <span
                   className={cx(
                     "w-0.5 flex-1 rounded-full",
-                    numbered ? "w-px bg-brand" : state === "done" ? "bg-ok-fill" : "bg-line",
+                    numbered ? "w-px bg-brand-2" : state === "done" ? "bg-ok-fill" : "bg-line",
                   )}
                 />
               )}
@@ -209,23 +244,29 @@ export function Money({ value, className, sign }: { value: Paise; className?: st
 
 /* ---------- Chips ---------- */
 
-/** Toggle chip tinted with a person / split colour. Text stays in ink colour for contrast; the colour is a dot + tint. */
+/**
+ * Toggle chip. Off: white with the person's face (or a colour dot). On: filled with their gradient,
+ * white text and a tick, with a little pop.
+ */
 export function Chip({
-  color,
+  gradient,
+  avatar,
   selected,
   onClick,
   children,
   className,
   ariaLabel,
+  icon,
 }: {
-  color?: string;
+  gradient: [string, string];
+  avatar?: AvatarPerson;
   selected?: boolean;
   onClick?: () => void;
   children: ReactNode;
   className?: string;
   ariaLabel?: string;
+  icon?: ReactNode;
 }) {
-  const c = color ?? "var(--brand)";
   return (
     <button
       type="button"
@@ -233,23 +274,78 @@ export function Chip({
       aria-label={ariaLabel}
       onClick={onClick}
       className={cx(
-        "inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[14px] font-medium transition-colors",
-        selected ? "border-transparent" : "border-line bg-surface shadow-xs hover:border-line-strong",
+        "inline-flex min-h-11 items-center gap-2 rounded-full pr-3.5 text-[14px] font-semibold transition-[background-color,box-shadow,color]",
+        avatar || icon ? "pl-1.5" : "pl-3",
+        selected ? "animate-pop text-white shadow-pop" : "border border-line bg-surface text-ink shadow-xs hover:border-line-strong",
         className,
       )}
-      style={
-        selected
-          ? { background: `color-mix(in srgb, ${c} 14%, var(--surface))`, boxShadow: `inset 0 0 0 1.5px ${c}` }
-          : undefined
-      }
+      style={selected ? { background: gradientCss(gradient) } : undefined}
     >
-      <span aria-hidden className="inline-flex size-[18px] items-center justify-center rounded-full" style={{ background: c }}>
-        {selected && (
-          <svg viewBox="0 0 24 24" className="size-3 text-white" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M6 12.5l4 4 8-9" /></svg>
-        )}
-      </span>
+      {avatar ? (
+        <span className="relative">
+          <Avatar person={avatar} size="sm" ring={selected} />
+          {selected && <TickDot />}
+        </span>
+      ) : icon ? (
+        <span
+          aria-hidden
+          className={cx("relative inline-flex size-[30px] items-center justify-center rounded-full", selected ? "bg-white/20" : "")}
+          style={selected ? undefined : { background: `color-mix(in srgb, ${gradient[1]} 14%, var(--surface))`, color: gradient[1] }}
+        >
+          {icon}
+          {selected && <TickDot />}
+        </span>
+      ) : (
+        <span aria-hidden className="inline-flex size-[18px] items-center justify-center rounded-full" style={{ background: selected ? "rgb(255 255 255 / 0.25)" : gradient[1] }}>
+          {selected && <TickSvg className="size-3 text-white" />}
+        </span>
+      )}
       {children}
     </button>
+  );
+}
+
+function TickSvg({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 12.5l4 4 8-9" />
+    </svg>
+  );
+}
+
+function TickDot() {
+  return (
+    <span aria-hidden className="absolute -bottom-0.5 -right-0.5 inline-flex size-[14px] items-center justify-center rounded-full bg-white text-ok-fill shadow-xs">
+      <TickSvg className="size-2.5" />
+    </span>
+  );
+}
+
+/* ---------- Gradient status card ---------- */
+
+export type Tone = "purple" | "green" | "orange" | "pink" | "blue" | "night";
+
+/** Colourful card: diagonal gradient, light streaks, a 3D picture peeking from the right. */
+export function GradientCard({
+  tone,
+  art: artSrc,
+  artSize = 88,
+  className,
+  children,
+  role,
+}: {
+  tone: Tone;
+  art?: string;
+  artSize?: number;
+  className?: string;
+  children: ReactNode;
+  role?: string;
+}) {
+  return (
+    <div role={role} className={cx("card-grad rounded-card shadow-card", `tone-${tone}`, className)}>
+      {artSrc && <Art3D src={artSrc} size={artSize} className="absolute! -bottom-2 -right-2 rotate-[-8deg] opacity-95" />}
+      <div className={cx("p-4", artSrc && "pr-24")}>{children}</div>
+    </div>
   );
 }
 

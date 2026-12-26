@@ -6,6 +6,8 @@ export interface Person {
   name: string;
   /** Index into the colour palette, fixed per person so colours stay consistent everywhere. */
   colorIndex: number;
+  /** Index into the 3D avatar list. Missing on names saved before avatars existed. */
+  avatar?: number;
   lastUsedAt: number;
 }
 
@@ -14,6 +16,7 @@ export interface SplitPerson {
   id: string;
   name: string;
   colorIndex: number;
+  avatar?: number;
 }
 
 /** item = a product on the bill; discount = negative amount; charge = extra charge (delivery, GST added on top, round-off). */

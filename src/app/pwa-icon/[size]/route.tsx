@@ -6,7 +6,7 @@ export function generateStaticParams() {
   return SIZES.map((size) => ({ size: String(size) }));
 }
 
-/** App icon: a white receipt with a green tick on the brand purple. Drawn at build time. */
+/** App icon: a white receipt with a green tick on the violet brand gradient. Drawn at build time. */
 export async function GET(_req: Request, ctx: { params: Promise<{ size: string }> }) {
   const { size: raw } = await ctx.params;
   const size = SIZES.includes(Number(raw)) ? Number(raw) : 192;
@@ -14,7 +14,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ size: string }
   const row = (w: number, color: string) => <div style={{ width: w * u, height: 4.5 * u, borderRadius: 3 * u, background: color }} />;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: "#4d2796", position: "relative" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", backgroundImage: "linear-gradient(135deg, #4a3bcc 0%, #6553ea 60%, #a08ff8 100%)", position: "relative" }}>
         <div
           style={{
             display: "flex",
@@ -28,10 +28,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ size: string }
             marginRight: 4 * u,
           }}
         >
-          {row(18, "#4d2796")}
-          <div style={{ display: "flex", justifyContent: "space-between" }}>{row(16, "#d9ccfa")}{row(6, "#a98bf0")}</div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>{row(12, "#d9ccfa")}{row(6, "#a98bf0")}</div>
-          <div style={{ display: "flex", justifyContent: "space-between" }}>{row(16, "#d9ccfa")}{row(6, "#a98bf0")}</div>
+          {row(18, "#5b4ad9")}
+          <div style={{ display: "flex", justifyContent: "space-between" }}>{row(16, "#dcd7fd")}{row(6, "#a59bf7")}</div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>{row(12, "#dcd7fd")}{row(6, "#a59bf7")}</div>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>{row(16, "#dcd7fd")}{row(6, "#a59bf7")}</div>
         </div>
         <div
           style={{
@@ -41,8 +41,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ size: string }
             width: 24 * u,
             height: 24 * u,
             borderRadius: 12 * u,
-            background: "#079455",
-            border: `${3 * u}px solid #4d2796`,
+            background: "#16a34a",
+            border: `${3 * u}px solid #ffffff`,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -59,8 +59,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ size: string }
             }}
           />
         </div>
-        <div style={{ position: "absolute", left: 70 * u, top: 20 * u, width: 4 * u, height: 9 * u, borderRadius: 2 * u, background: "#c6f432", transform: "rotate(30deg)" }} />
-        <div style={{ position: "absolute", left: 76 * u, top: 30 * u, width: 9 * u, height: 4 * u, borderRadius: 2 * u, background: "#c6f432", transform: "rotate(-20deg)" }} />
+        <div style={{ position: "absolute", left: 70 * u, top: 20 * u, width: 4 * u, height: 9 * u, borderRadius: 2 * u, background: "#ffb37a", transform: "rotate(30deg)" }} />
+        <div style={{ position: "absolute", left: 76 * u, top: 30 * u, width: 9 * u, height: 4 * u, borderRadius: 2 * u, background: "#ff8fb6", transform: "rotate(-20deg)" }} />
       </div>
     ),
     { width: size, height: size },

@@ -7,9 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { repo } from "@/lib/db";
 import { matchesQuery, toRows } from "@/lib/history";
 import type { Split, SplitStatus } from "@/lib/types";
-import { ReceiptDoneArt } from "./illustrations";
 import { SplitCard } from "./SplitCard";
-import { AppProviders, TitleBar, buttonClass, cx, useConfirm, useToast } from "./ui";
+import { AppProviders, Art3D, TitleBar, art, buttonClass, cx, useConfirm, useToast } from "./ui";
 
 export function SplitsPage() {
   const { bfcacheId } = useRouter();
@@ -111,7 +110,7 @@ function Splits() {
       <main className="mx-auto max-w-2xl px-5 pt-1">
         {splits !== null && rows.length === 0 && (
           <div className="flex flex-col items-center px-4 pt-6 text-center">
-            <ReceiptDoneArt />
+            <Art3D src={art.receipt} size={128} className="animate-float" />
             <h2 className="mt-4 font-display text-2xl font-bold tracking-[-0.03em]">No splits yet</h2>
             <p className="mt-2 text-[14px] text-ink-2">Start one, snap the bill, and tag who had what. Saved splits show up here.</p>
             <Link href="/split" className={buttonClass("primary", "mt-6 w-full max-w-xs")}>

@@ -1,12 +1,12 @@
 "use client";
 
-import { AddIcon, CloseCircleIcon, CloseIcon, Pen2Icon } from "@solar-icons/react/linear";
+import { AddIcon, CloseIcon, Pen2Icon } from "@solar-icons/react/linear";
 import { useEffect, useRef, useState } from "react";
-import { nextColorIndex, personColor } from "@/lib/colors";
+import { gradientCss, nextAvatar, nextColorIndex, personGradient } from "@/lib/colors";
 import { repo } from "@/lib/db";
 import { newId } from "@/lib/id";
 import type { Person, Split } from "@/lib/types";
-import { Avatar, Button, Chip, IconButton, ScreenHeading, cx, inputClass, useConfirm } from "../ui";
+import { Avatar, Button, IconButton, SectionTitle, cx, inputClass, useConfirm } from "../ui";
 
 const LAST_PAYER_KEY = "split.lastPayerId";
 const timestamp = () => Date.now();
@@ -61,7 +61,7 @@ export function PeopleStep({
       const on = s.people.some((x) => x.id === p.id);
       const people = on
         ? s.people.filter((x) => x.id !== p.id)
-        : [...s.people, { id: p.id, name: p.name, colorIndex: p.colorIndex }];
+        : [...s.people, { id: p.id, name: p.name, colorIndex: p.colorIndex, avatar: p.avatar }];
       return { ...s, people, payerId: choosePayer(people, s.payerId) };
     });
   };
@@ -85,6 +85,7 @@ export function PeopleStep({
       id: newId(),
       name: trimmed,
       colorIndex: nextColorIndex(list.map((p) => p.colorIndex)),
+      avatar: nextAvatar(list.map((p) => p.avatar)),
       lastUsedAt: timestamp(),
     };
     await repo.savePerson(person);
@@ -121,45 +122,105 @@ export function PeopleStep({
     onNext();
   };
 
-  return (
-    <div className="space-y-8">
-      <section aria-labelledby="who-heading" className="space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <ScreenHeading id="who-heading" title="Who’s in this bill?">Tap everyone who shares it. At least 2 people.</ScreenHeading>
-          {saved && saved.length > 0 && (
-            <Button variant="ghost" className="min-h-11 shrink-0 px-3 text-[14px]" icon={<Pen2Icon className="size-[18px]" />} onClick={() => setEditing((e) => !e)}>
-              {editing ? "Done" : "Edit"}
-            </Button>
-          )}
-        </div>
+  const count = split.people.length;
 
-        <div className="flex flex-wrap gap-2">
-          {saved?.map((p) =>
-            editing ? (
-              <span key={p.id} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-surface pl-1.5 shadow-xs">
-                <Avatar name={p.name} color={personColor(p.colorIndex)} size="sm" />
-                <span className="ml-1 text-[14px] font-medium">{p.name}</span>
-                <IconButton label={`Remove ${p.name} from saved names`} onClick={() => removeSaved(p)} className="text-ink-3 hover:text-danger">
-                  <CloseCircleIcon className="size-5" />
-                </IconButton>
-              </span>
-            ) : (
-              <Chip key={p.id} color={personColor(p.colorIndex)} selected={selectedIds.includes(p.id)} onClick={() => toggle(p)}>
-                {p.name}
-              </Chip>
-            ),
-          )}
-          {!adding && !editing && (
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-dashed border-brand-ink/50 bg-brand-tint px-3.5 text-[14px] font-semibold text-brand-ink hover:border-brand-ink"
-            >
-              <AddIcon className="size-[18px]" aria-hidden />
-              Add new
-            </button>
+  return (
+    <div className="space-y-6">
+      {/* The group so far, sitting on a violet card like a wallet balance. */}
+      <section aria-labelledby="who-heading">
+        <div className="card-grad tone-purple rounded-card px-4 pb-14 pt-5 text-center shadow-card">
+          <span className="inline-flex rounded-full border border-white/50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-white/90">
+            Who’s in this bill?
+          </span>
+          <h2 id="who-heading" className="mt-2 font-display text-[28px] font-extrabold leading-9 tracking-[-0.03em]" aria-live="polite">
+            {count === 0 ? "Pick the people" : count === 1 ? "1 person" : `${count} people`}
+          </h2>
+          <p className="text-[13px] text-white/85">{count < 2 ? "Tap at least 2 faces below." : "Tap a face to take them out."}</p>
+        </div>
+        <div className="-mt-9 flex min-h-[72px] items-center justify-center px-4">
+          {count === 0 ? (
+            <div className="flex -space-x-3" aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="size-16 rounded-full border-2 border-dashed border-brand-pill bg-surface" />
+              ))}
+            </div>
+          ) : (
+            <ul className="flex flex-wrap justify-center -space-x-3" aria-label="People in this bill">
+              {split.people.map((p, i) => (
+                <li key={p.id} className="animate-rise relative" style={{ animationDelay: `${i * 40}ms`, zIndex: count - i }}>
+                  <span className="block rounded-full p-[3px] shadow-pop" style={{ background: gradientCss(personGradient(p.colorIndex)) }}>
+                    <Avatar person={p} size="xl" ring />
+                  </span>
+                  <span className="sr-only">{p.name}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
+      </section>
+
+      <section aria-labelledby="saved-heading" className="space-y-3">
+        <SectionTitle
+          id="saved-heading"
+          right={
+            saved && saved.length > 0 ? (
+              <Button variant="ghost" className="min-h-11 px-3 text-[14px]" icon={<Pen2Icon className="size-[18px]" />} onClick={() => setEditing((e) => !e)}>
+                {editing ? "Done" : "Edit"}
+              </Button>
+            ) : undefined
+          }
+        >
+          {editing ? "Tap × to remove a saved name" : "Your people"}
+        </SectionTitle>
+
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(72px,1fr))] gap-x-2 gap-y-3">
+          {saved?.map((p) => {
+            const on = selectedIds.includes(p.id);
+            return (
+              <li key={p.id} className="relative">
+                <button
+                  type="button"
+                  aria-pressed={editing ? undefined : on}
+                  aria-label={editing ? `Remove ${p.name} from saved names` : p.name}
+                  onClick={() => (editing ? removeSaved(p) : toggle(p))}
+                  className="flex w-full flex-col items-center gap-1.5 rounded-2xl py-1"
+                >
+                  <span
+                    className={cx("relative block rounded-full p-[3px] transition-[background]", on && !editing && "shadow-pop")}
+                    style={{ background: on && !editing ? gradientCss(personGradient(p.colorIndex)) : "transparent" }}
+                  >
+                    <Avatar person={p} size="xl" ring={on} className={cx(on && !editing && "animate-pop", editing && "animate-[float_1.6s_ease-in-out_infinite]")} />
+                    {on && !editing && (
+                      <span aria-hidden className="absolute bottom-0 right-0 inline-flex size-6 items-center justify-center rounded-full border-2 border-surface bg-ok-fill text-white">
+                        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round"><path d="M6 12.5l4 4 8-9" /></svg>
+                      </span>
+                    )}
+                    {editing && (
+                      <span aria-hidden className="absolute -right-0.5 -top-0.5 inline-flex size-6 items-center justify-center rounded-full border-2 border-surface bg-danger text-white">
+                        <CloseIcon className="size-3.5" strokeWidth={3} />
+                      </span>
+                    )}
+                  </span>
+                  <span className={cx("w-full truncate text-center text-[13px]", on ? "font-bold text-ink" : "font-medium text-ink-2")}>{p.name}</span>
+                </button>
+              </li>
+            );
+          })}
+          {!editing && (
+            <li>
+              <button
+                type="button"
+                onClick={() => setAdding(true)}
+                className="flex w-full flex-col items-center gap-1.5 rounded-2xl py-1"
+              >
+                <span className="m-[3px] inline-flex size-16 items-center justify-center rounded-full border-2 border-dashed border-brand-2/60 bg-brand-soft text-brand-ink">
+                  <AddIcon className="size-7" aria-hidden />
+                </span>
+                <span className="text-[13px] font-semibold text-brand-ink">Add new</span>
+              </button>
+            </li>
+          )}
+        </ul>
 
         {adding && (
           <form
@@ -197,9 +258,12 @@ export function PeopleStep({
         {error && <p id="new-name-error" className="text-sm text-danger">{error}</p>}
       </section>
 
-      {split.people.length > 0 && (
-        <section aria-labelledby="payer-heading" className="space-y-4">
-          <ScreenHeading id="payer-heading" title="Who paid?">Everyone else will owe this person.</ScreenHeading>
+      {count > 0 && (
+        <section aria-labelledby="payer-heading" className="space-y-3">
+          <div>
+            <SectionTitle id="payer-heading">Who paid?</SectionTitle>
+            <p className="text-[13px] text-ink-2">Everyone else will owe this person.</p>
+          </div>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="payer-heading">
             {split.people.map((p) => {
               const on = split.payerId === p.id;
@@ -211,13 +275,14 @@ export function PeopleStep({
                   aria-checked={on}
                   onClick={() => update((s) => ({ ...s, payerId: p.id }))}
                   className={cx(
-                    "inline-flex min-h-11 items-center gap-2 rounded-full pl-1.5 pr-4 text-[14px] font-semibold transition-colors",
-                    on ? "bg-brand text-white shadow-xs" : "border border-line bg-surface shadow-xs hover:border-line-strong",
+                    "inline-flex min-h-11 items-center gap-2 rounded-full pl-1.5 pr-4 text-[14px] font-semibold transition-[background,box-shadow]",
+                    on ? "animate-pop text-white shadow-pop" : "border border-line bg-surface shadow-xs hover:border-line-strong",
                   )}
+                  style={on ? { background: gradientCss(personGradient(p.colorIndex)) } : undefined}
                 >
-                  <Avatar name={p.name} color={personColor(p.colorIndex)} size="sm" />
+                  <Avatar person={p} size="sm" ring={on} />
                   {p.name}
-                  {on && <span className="text-[12px] font-medium text-white/80">paid</span>}
+                  {on && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-bold">PAID</span>}
                 </button>
               );
             })}
@@ -225,8 +290,8 @@ export function PeopleStep({
         </section>
       )}
 
-      <Button variant="primary" className="w-full" disabled={split.people.length < 2 || !split.payerId} onClick={next}>
-        {split.people.length < 2 ? "Pick at least 2 people" : "Next: the bill"}
+      <Button variant="primary" className="w-full" disabled={count < 2 || !split.payerId} onClick={next}>
+        {count < 2 ? "Pick at least 2 people" : "Next: the bill"}
       </Button>
     </div>
   );

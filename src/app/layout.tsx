@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { ThemeSync } from "@/components/ThemeSync";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
@@ -22,17 +24,25 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f9fe" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e0c15" },
-  ],
+  // Light by default; ThemeSync retints it when the dark theme is on.
+  themeColor: "#f6f6fb",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={`${dmSans.variable} ${jakarta.variable} ${plexMono.variable} h-full antialiased`}>
+    <html
+      lang="en-IN"
+      data-theme="light"
+      suppressHydrationWarning
+      className={`${dmSans.variable} ${jakarta.variable} ${plexMono.variable} h-full antialiased`}
+    >
+      <head>
+        {/* Applies the saved theme before the first paint (see src/lib/theme.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full bg-bg text-ink">
         {children}
+        <ThemeSync />
         <ServiceWorker />
       </body>
     </html>

@@ -3,12 +3,11 @@
 import { Pen2Icon, TrashBinMinimalisticIcon } from "@solar-icons/react/linear";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { nextColorIndex, personColor } from "@/lib/colors";
+import { AVATARS, nextAvatar, nextColorIndex, personColor } from "@/lib/colors";
 import { repo } from "@/lib/db";
 import { newId } from "@/lib/id";
 import type { Person } from "@/lib/types";
-import { PeopleArt } from "./illustrations";
-import { AppProviders, Avatar, Button, Card, IconButton, ScreenHeading, TitleBar, inputClass, useConfirm, useToast } from "./ui";
+import { AppProviders, Art3D, Avatar, Button, Card, IconButton, ScreenHeading, Sheet, TitleBar, cx, inputClass, useConfirm, useToast } from "./ui";
 
 export function PeoplePage() {
   const { bfcacheId } = useRouter();
@@ -28,6 +27,7 @@ function People() {
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
+  const [picking, setPicking] = useState<Person | null>(null);
   const editRef = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
   const toast = useToast();
@@ -47,7 +47,13 @@ function People() {
     const n = cleanName(name);
     if (!n) return setError("Type a name first.");
     if (taken(n)) return setError(`${n} is already saved.`);
-    const person: Person = { id: newId(), name: n, colorIndex: nextColorIndex(list.map((p) => p.colorIndex)), lastUsedAt: timestamp() };
+    const person: Person = {
+      id: newId(),
+      name: n,
+      colorIndex: nextColorIndex(list.map((p) => p.colorIndex)),
+      avatar: nextAvatar(list.map((p) => p.avatar)),
+      lastUsedAt: timestamp(),
+    };
     await repo.savePerson(person);
     setPeople([person, ...list]);
     setName("");
@@ -66,6 +72,13 @@ function People() {
     await repo.savePerson(next);
     setPeople(list.map((x) => (x.id === p.id ? next : x)));
     setEditingId(null);
+  };
+
+  const setAvatar = async (p: Person, avatar: number) => {
+    const next = { ...p, avatar };
+    await repo.savePerson(next);
+    setPeople(list.map((x) => (x.id === p.id ? next : x)));
+    setPicking(null);
   };
 
   const remove = async (p: Person) => {
@@ -119,7 +132,7 @@ function People() {
 
         {people !== null && list.length === 0 && (
           <div className="flex flex-col items-center pt-4 text-center">
-            <PeopleArt />
+            <Art3D src={AVATARS[1]} size={120} className="animate-float" />
             <p className="mt-3 font-display text-lg font-bold tracking-[-0.02em]">No saved names yet</p>
             <p className="mt-1 text-[14px] text-ink-2">Add the friends and family you usually split bills with.</p>
           </div>
@@ -130,7 +143,9 @@ function People() {
             <ul className="divide-y divide-line" aria-label="Saved names">
               {list.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 py-2 pl-4 pr-2">
-                  <Avatar name={p.name} color={personColor(p.colorIndex)} />
+                  <button type="button" onClick={() => setPicking(p)} aria-label={`Change ${p.name}’s picture`} className="rounded-full">
+                    <Avatar person={p} size="lg" />
+                  </button>
                   {editingId === p.id ? (
                     <form
                       className="flex min-w-0 flex-1 gap-2"
@@ -184,6 +199,32 @@ function People() {
         {list.length > 0 && (
           <p className="text-center text-[13px] text-ink-2">Renaming here changes future splits only. Saved splits keep the name they had.</p>
         )}
+        <Sheet open={!!picking} onClose={() => setPicking(null)} title={picking ? `Pick a face for ${picking.name}` : ""}>
+          {picking && (
+            <ul className="grid grid-cols-4 gap-3 pb-2">
+              {AVATARS.map((src, i) => {
+                const current = (picking.avatar ?? -1) === i;
+                return (
+                  <li key={src}>
+                    <button
+                      type="button"
+                      aria-label={`Picture ${i + 1}`}
+                      aria-pressed={current}
+                      onClick={() => setAvatar(picking, i)}
+                      className={cx(
+                        "flex aspect-square w-full items-center justify-center rounded-full transition-transform hover:scale-105",
+                        current ? "ring-[3px] ring-brand-2" : "ring-1 ring-line",
+                      )}
+                      style={{ background: `color-mix(in srgb, ${personColor(picking.colorIndex)} 18%, var(--surface))` }}
+                    >
+                      <Art3D src={src} size={56} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Sheet>
       </main>
     </div>
   );
