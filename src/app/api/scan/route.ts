@@ -7,7 +7,7 @@ import { SCAN_PROMPT, ScanResultSchema, geminiResponseSchema, scanToLines, type 
 // Gemini can take a while on long bills, and we may retry once.
 export const maxDuration = 60;
 
-const PER_CALL_TIMEOUT_MS = 25_000;
+const PER_CALL_TIMEOUT_MS = 20_000;
 
 const BodySchema = z.object({
   images: z

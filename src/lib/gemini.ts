@@ -90,18 +90,21 @@ export function explainGoogleError(httpStatus: number, body: string, model: stri
   return new GeminiError("upstream", `The bill reader had a problem (${reason}). Try again in a moment.`, reason, httpStatus);
 }
 
-async function googleFetch(path: string, init: RequestInit & { timeoutMs?: number } = {}) {
+async function googleFetch(path: string, init: RequestInit & { timeoutMs?: number; cancel?: AbortSignal } = {}) {
   const key = getKey();
   if (!key) throw new GeminiError("config", "Scanning isn't set up yet: GEMINI_API_KEY is missing on the server. You can still enter lines by hand.");
+  const { timeoutMs, cancel, ...rest } = init;
+  const timeout = AbortSignal.timeout(timeoutMs ?? 25_000);
   try {
     return await fetch(`${BASE}/${path}`, {
-      ...init,
-      headers: { "content-type": "application/json", "x-goog-api-key": key, ...(init.headers ?? {}) },
-      signal: AbortSignal.timeout(init.timeoutMs ?? 25_000),
+      ...rest,
+      headers: { "content-type": "application/json", "x-goog-api-key": key, ...(rest.headers ?? {}) },
+      signal: cancel ? AbortSignal.any([timeout, cancel]) : timeout,
     });
   } catch (e) {
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) {
-      throw new GeminiError("timeout", "Reading the bill took too long. Try again, or enter the lines by hand.");
+    if (cancel?.aborted) throw new GeminiError("upstream", "Cancelled: another model answered first.", "CANCELLED");
+    if (timeout.aborted || (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError"))) {
+      throw new GeminiError("timeout", `No answer within ${Math.round((timeoutMs ?? 25_000) / 1000)} s (Google is slow or overloaded).`, "TIMEOUT");
     }
     throw new GeminiError("upstream", "Couldn't reach Google's Gemini service. Try again in a moment.");
   }
@@ -164,104 +167,134 @@ export type Content = {
   parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[];
 };
 
-/** Google is busy / overloaded / timed out: worth trying again or on another model. */
-function isTransient(status: number, body: string) {
-  return status === 500 || status === 502 || status === 503 || status === 504 || /UNAVAILABLE|overloaded|DEADLINE_EXCEEDED/i.test(body);
+/**
+ * Backup models to race when the main one is busy. Deliberately varied, because when Google is
+ * overloaded the newest models are usually the busiest: the newest full Flash, the older
+ * gemini-2.5-flash (or the next full Flash), and the best Flash-Lite.
+ */
+export function fallbackCandidates(models: string[], exclude: Set<string>): string[] {
+  const ranked = rankFlash(models).filter((m) => !exclude.has(m));
+  const full = ranked.filter((m) => !/lite/.test(m));
+  const lite = ranked.filter((m) => /lite/.test(m));
+  const older = models.includes("gemini-2.5-flash") && !exclude.has("gemini-2.5-flash") ? "gemini-2.5-flash" : full[1];
+  return [...new Set([full[0], older, lite[0]].filter((m): m is string => !!m))];
 }
 
-function busyError(e: GeminiError) {
+type CallResult = { ok: true; text: string; model: string } | { ok: false; error: GeminiError; retryable: boolean };
+
+async function callOnce(
+  model: string,
+  body: string,
+  timeoutMs: number,
+  cancel?: AbortSignal,
+): Promise<CallResult> {
+  let res: Response;
+  try {
+    res = await googleFetch(`models/${encodeURIComponent(model)}:generateContent`, { method: "POST", body, timeoutMs, cancel });
+  } catch (e) {
+    const error = e instanceof GeminiError ? e : new GeminiError("upstream", "Couldn't reach Google's Gemini service.");
+    return { ok: false, error, retryable: error.code !== "config" };
+  }
+  if (res.ok) {
+    const json = await res.json();
+    const parts: { text?: string; thought?: boolean }[] = json?.candidates?.[0]?.content?.parts ?? [];
+    return { ok: true, model, text: parts.filter((p) => p.text && !p.thought).map((p) => p.text).join("") };
+  }
+  const text = await res.text().catch(() => "");
+  console.error("Gemini error", res.status, model, text.slice(0, 300));
+  const error = explainGoogleError(res.status, text, model);
+  // Busy, slow, gone (404) or out of quota on this model: another model may still work.
+  // Key / setup problems won't be fixed by switching models.
+  const retryable = isTransient(res.status, text) || res.status === 404 || res.status === 429;
+  return { ok: false, error, retryable };
+}
+
+/** Google is busy / overloaded / timed out: worth trying again or on another model. */
+function isTransient(status: number, body: string) {
+  return status === 500 || status === 502 || status === 503 || status === 504 || /UNAVAILABLE|overloaded|high demand|DEADLINE_EXCEEDED/i.test(body);
+}
+
+function busyError(e?: GeminiError) {
   return new GeminiError(
     "upstream",
     "Google's Gemini servers are busy right now. Try again in a minute, or enter the lines by hand.",
-    e.reason,
-    e.status,
+    e?.reason,
+    e?.status,
   );
+}
+
+/** Pick the most useful error to show when nothing worked. */
+function finalError(errors: GeminiError[]): GeminiError {
+  const real = errors.filter((e) => e.reason !== "CANCELLED");
+  const config = real.find((e) => e.code === "config" && e.status !== 404);
+  if (config) return config;
+  if (real.length && real.every((e) => e.code === "quota")) return real[0];
+  return busyError(real[0]);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Call generateContent and return the text.
- * Google's free tier is often busy (503) or rate-limits one model (429), so this:
- *  1. tries the configured model (or the last one that worked), retrying once after a short pause if Google is busy,
- *  2. then moves down a list of other Flash models this key can use,
- *  3. and stops trying before `deadline` (epoch ms) so the request never runs past the server time limit.
+ * Call generateContent and return the text. Google's free tier is often overloaded, so:
+ *  1. try the main model (the configured one, or whichever answered last time);
+ *     if it says "busy" straight away, pause briefly and try it once more;
+ *  2. if it still fails, ask three different backup models at the same time and use the first answer,
+ *     cancelling the others;
+ *  3. never run past `deadline` (epoch ms), so the request stays inside the server time limit.
  */
 export async function generate(
   contents: Content[],
   generationConfig: Record<string, unknown>,
   opts: { perCallMs?: number; deadline?: number } = {},
 ): Promise<{ text: string; model: string }> {
-  const perCallMs = opts.perCallMs ?? 25_000;
+  const perCallMs = opts.perCallMs ?? 20_000;
   const deadline = opts.deadline ?? Date.now() + 50_000;
-  const first = lastGoodModel ?? configuredModel();
-  const tried = new Set<string>();
-  let queue = [first];
-  let listed = false;
-  let lastError: GeminiError | null = null;
+  const body = JSON.stringify({ contents, generationConfig });
+  const left = () => deadline - Date.now() - 1_000;
+  const errors: GeminiError[] = [];
 
-  const nextModels = async () => {
-    if (listed) return [];
-    listed = true;
-    const ranked = rankFlash(await cachedModels().catch(() => []));
-    return ranked.filter((m) => !tried.has(m)).slice(0, 3);
-  };
-
-  while (true) {
-    let model = queue.shift();
-    if (!model) {
-      queue = await nextModels();
-      model = queue.shift();
-      if (!model) break;
+  // 1. Main model.
+  const primary = lastGoodModel ?? configuredModel();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (left() < 3_000) break;
+    const r = await callOnce(primary, body, Math.min(perCallMs, left()));
+    if (r.ok) {
+      lastGoodModel = primary;
+      return r;
     }
-    if (tried.has(model)) continue;
-    tried.add(model);
-
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const remaining = deadline - Date.now();
-      if (remaining < 4_000) {
-        if (lastError?.code === "upstream") throw busyError(lastError);
-        throw lastError ?? new GeminiError("timeout", "Reading the bill took too long. Try again, or enter the lines by hand.");
-      }
-      let res: Response;
-      try {
-        res = await googleFetch(`models/${encodeURIComponent(model)}:generateContent`, {
-          method: "POST",
-          body: JSON.stringify({ contents, generationConfig }),
-          timeoutMs: Math.min(perCallMs, remaining - 1_000),
-        });
-      } catch (e) {
-        // A slow model: don't wait on it again, move to the next one.
-        if (e instanceof GeminiError && e.code === "timeout") {
-          lastError = e;
-          break;
-        }
-        throw e;
-      }
-      if (res.ok) {
-        const json = await res.json();
-        const parts: { text?: string; thought?: boolean }[] = json?.candidates?.[0]?.content?.parts ?? [];
-        if (model !== lastGoodModel) console.warn(`Gemini: using model "${model}"`);
-        lastGoodModel = model;
-        return { text: parts.filter((p) => p.text && !p.thought).map((p) => p.text).join(""), model };
-      }
-      const body = await res.text().catch(() => "");
-      console.error("Gemini error", res.status, model, body.slice(0, 300));
-      lastError = explainGoogleError(res.status, body, model);
-      if (isTransient(res.status, body)) {
-        if (attempt === 0) {
-          await sleep(1_200); // busy: one short pause, then retry the same model
-          continue;
-        }
-        break; // still busy: next model
-      }
-      if (res.status === 404 || res.status === 429) break; // gone or out of quota on this model: next model
-      throw lastError; // key / setup problems won't be fixed by another model
+    errors.push(r.error);
+    if (!r.retryable) throw r.error;
+    // Only an instant "busy" is worth one quick retry; a timeout or quota error is not.
+    const quickBusy = r.error.code === "upstream" && r.error.reason !== "TIMEOUT";
+    if (attempt === 0 && quickBusy && left() > perCallMs + 3_000) {
+      await sleep(1_200);
+      continue;
     }
-    if (lastGoodModel === model) lastGoodModel = null;
+    break;
   }
-  if (lastError?.code === "upstream") throw busyError(lastError);
-  throw lastError ?? new GeminiError("upstream", "The bill reader had a problem. Try again in a moment.");
+  if (lastGoodModel === primary) lastGoodModel = null;
+
+  // 2. Race several different backup models.
+  const backups = fallbackCandidates(await cachedModels().catch(() => []), new Set([primary]));
+  if (backups.length === 0 || left() < 3_000) throw finalError(errors);
+  const race = new AbortController();
+  const timeoutMs = left();
+  try {
+    const winner = await Promise.any(
+      backups.map(async (m) => {
+        const r = await callOnce(m, body, timeoutMs, race.signal);
+        if (r.ok) return r;
+        errors.push(r.error);
+        throw r.error;
+      }),
+    );
+    race.abort();
+    console.warn(`Gemini: "${primary}" failed, answered by "${winner.model}"`);
+    lastGoodModel = winner.model;
+    return winner;
+  } catch {
+    throw finalError(errors);
+  }
 }
 
 export interface ProbeResult {
@@ -292,7 +325,8 @@ export async function probeModel(model: string, timeoutMs = 12_000): Promise<Pro
     const g = parseGoogleError(await res.text().catch(() => ""));
     return { model, ok: false, httpStatus: res.status, googleStatus: g.status, reason: g.reason, message: g.message.slice(0, 220), ms };
   } catch (e) {
-    return { model, ok: false, message: e instanceof Error ? e.message : String(e), ms: Date.now() - t0 };
+    const reason = e instanceof GeminiError ? e.reason : undefined;
+    return { model, ok: false, reason, message: e instanceof Error ? e.message : String(e), ms: Date.now() - t0 };
   }
 }
 

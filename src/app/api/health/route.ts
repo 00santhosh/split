@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { GeminiError, configuredModel, keyInfo, listModels, probeModel, rankFlash } from "@/lib/gemini";
+import { GeminiError, configuredModel, fallbackCandidates, keyInfo, listModels, probeModel, rankFlash } from "@/lib/gemini";
 
 export const maxDuration = 30;
 
@@ -37,9 +37,9 @@ export async function GET(req: Request) {
   }
 
   // 1. Can the key list models at all?
-  let ranked: string[] = [];
+  let all: string[] = [];
   try {
-    ranked = rankFlash(await listModels());
+    all = await listModels();
     report.keyAccepted = true;
   } catch (e) {
     report.keyAccepted = false;
@@ -53,9 +53,11 @@ export async function GET(req: Request) {
     return NextResponse.json(report);
   }
 
-  // 2. Try the configured model and the best few Flash models, all at once.
-  const models = [...new Set([configuredModel(), ...ranked.slice(0, 4)])];
-  const results = await Promise.all(models.map((m) => probeModel(m, 15_000)));
+  // 2. Try the main model, the backups the scanner would race, and the next best Flash models, all at once.
+  const backups = fallbackCandidates(all, new Set([configuredModel()]));
+  const models = [...new Set([configuredModel(), ...backups, ...rankFlash(all)])].slice(0, 6);
+  report.backupModels = backups;
+  const results = await Promise.all(models.map((m) => probeModel(m, 20_000)));
   report.modelTests = results;
   const working = results.filter((r) => r.ok).map((r) => r.model);
   report.workingModels = working;

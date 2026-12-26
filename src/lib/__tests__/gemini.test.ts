@@ -46,46 +46,65 @@ describe("generate", () => {
     vi.useRealTimers();
   });
 
-  function stubGoogle(answer: (model: string, n: number) => Response) {
+  function stubGoogle(answer: (model: string, n: number, signal?: AbortSignal) => Response | Promise<Response>) {
     const counts: Record<string, number> = {};
-    vi.stubGlobal("fetch", async (url: string) => {
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
       const u = String(url);
       if (u.includes("/models?")) return modelList();
       const model = decodeURIComponent(u.match(/models\/([^:]+):/)![1]);
       calls.push(model);
       counts[model] = (counts[model] ?? 0) + 1;
-      return answer(model, counts[model]);
+      return answer(model, counts[model], init?.signal ?? undefined);
     });
   }
+  /** A request Google never answers (until it is aborted). */
+  const hang = (signal?: AbortSignal) =>
+    new Promise<Response>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+
+  const msg = [{ role: "user" as const, parts: [{ text: "hi" }] }];
 
   it("retries once when Google is busy, then succeeds on the same model", async () => {
     const { generate } = await freshModule();
     stubGoogle((_m, n) => (n === 1 ? busy() : ok("OK")));
-    const r = await generate([{ role: "user", parts: [{ text: "hi" }] }], {});
-    expect(r).toEqual({ text: "OK", model: "gemini-flash-latest" });
+    const r = await generate(msg, {});
+    expect(r).toEqual({ ok: true, text: "OK", model: "gemini-flash-latest" });
     expect(calls).toEqual(["gemini-flash-latest", "gemini-flash-latest"]);
   });
 
-  it("moves to another Flash model when the default stays busy, and remembers it", async () => {
-    const { generate } = await freshModule();
-    stubGoogle((m) => (m === "gemini-flash-latest" ? busy() : ok("OK")));
-    const r = await generate([{ role: "user", parts: [{ text: "hi" }] }], {});
-    expect(r.model).toBe("gemini-2.5-flash");
-    expect(calls).toEqual(["gemini-flash-latest", "gemini-flash-latest", "gemini-2.5-flash"]);
+  it("races varied backup models when the main one stays busy, and remembers the winner", async () => {
+    const { generate, fallbackCandidates } = await freshModule();
+    expect(fallbackCandidates(LISTED, new Set(["gemini-flash-latest"]))).toEqual(["gemini-2.5-flash", "gemini-3.1-flash-lite"]);
+    stubGoogle((m) => (m === "gemini-flash-latest" || m === "gemini-2.5-flash" ? busy() : ok("OK")));
+    const r = await generate(msg, {});
+    expect(r.model).toBe("gemini-3.1-flash-lite");
+    expect(calls).toEqual(["gemini-flash-latest", "gemini-flash-latest", "gemini-2.5-flash", "gemini-3.1-flash-lite"]);
     calls.length = 0;
-    await generate([{ role: "user", parts: [{ text: "again" }] }], {});
-    expect(calls).toEqual(["gemini-2.5-flash"]);
+    await generate(msg, {});
+    expect(calls).toEqual(["gemini-3.1-flash-lite"]);
+  });
+
+  it("moves on without retrying when the main model doesn't answer in time, and cancels slow backups", async () => {
+    const { generate } = await freshModule();
+    const aborted: string[] = [];
+    stubGoogle((m, _n, signal) => {
+      if (m === "gemini-flash-latest" || m === "gemini-2.5-flash") {
+        signal?.addEventListener("abort", () => aborted.push(m));
+        return hang(signal);
+      }
+      return ok("OK");
+    });
+    const r = await generate(msg, {}, { perCallMs: 300, deadline: Date.now() + 10_000 });
+    expect(r.model).toBe("gemini-3.1-flash-lite");
+    expect(calls.filter((c) => c === "gemini-flash-latest")).toHaveLength(1);
+    await vi.waitFor(() => expect(aborted).toEqual(["gemini-flash-latest", "gemini-2.5-flash"]));
   });
 
   it("gives a clear 'busy' message when every model is busy", async () => {
     const { generate } = await freshModule();
     stubGoogle(() => busy());
-    await expect(generate([{ role: "user", parts: [{ text: "hi" }] }], {})).rejects.toMatchObject({
-      code: "upstream",
-      message: expect.stringContaining("busy"),
-    });
-    // Default model twice, then up to 3 fallbacks twice each.
-    expect(calls.length).toBe(8);
+    await expect(generate(msg, {})).rejects.toMatchObject({ code: "upstream", message: expect.stringContaining("busy") });
+    // Main model twice, then both backups once each.
+    expect(calls).toHaveLength(4);
   }, 20_000);
 
   it("does not hop models for a bad key", async () => {
@@ -93,7 +112,7 @@ describe("generate", () => {
     stubGoogle(() =>
       json(400, { error: { code: 400, message: "API key not valid.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } }),
     );
-    await expect(generate([{ role: "user", parts: [{ text: "hi" }] }], {})).rejects.toMatchObject({ code: "config" });
+    await expect(generate(msg, {})).rejects.toMatchObject({ code: "config" });
     expect(calls).toEqual(["gemini-flash-latest"]);
   });
 });
