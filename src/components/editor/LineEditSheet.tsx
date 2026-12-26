@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { TrashBinMinimalisticIcon } from "@solar-icons/react/linear";
 import { useState } from "react";
 import { paiseToInput, parseRupeeInput } from "@/lib/money";
 import { defaultAssignment } from "@/lib/split";
@@ -109,9 +109,9 @@ function LineForm({
       }}
     >
       {base.originalName && base.originalName !== name && (
-        <div className="rounded-xl bg-paper px-3 py-2">
-          <span className="block text-xs font-medium uppercase tracking-wide text-ink-2">On the bill</span>
-          <span className="money text-sm">{base.originalName}</span>
+        <div className="rounded-xl bg-surface-2 px-3 py-2 ring-1 ring-inset ring-line">
+          <span className="block text-[11px] font-bold uppercase tracking-wide text-ink-2">On the bill</span>
+          <span className="font-mono text-sm">{base.originalName}</span>
         </div>
       )}
       <Field label="Name">
@@ -157,7 +157,7 @@ function LineForm({
       {err && <p className="text-sm text-danger" role="alert">{err}</p>}
       <div className="flex gap-2 pt-1">
         {target.mode === "edit" && (
-          <Button variant="secondary" className="text-danger" icon={<Trash2 className="size-[18px]" />} onClick={() => onDelete(base.id)}>
+          <Button variant="ghost" className="text-danger hover:bg-danger-bg" icon={<TrashBinMinimalisticIcon className="size-5" />} onClick={() => onDelete(base.id)}>
             Delete
           </Button>
         )}

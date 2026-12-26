@@ -30,7 +30,10 @@ No key yet? Use **Try a sample bill** or **enter lines by hand**: everything exc
 | Model JSON schema, prompt, conversion | `src/lib/scan-schema.ts` |
 | Server scan route (key stays server-side, same-site only, busy-model fallback, 1 retry on mismatch) | `src/app/api/scan/route.ts` |
 | Storage (IndexedDB via Dexie behind `SplitRepository`) | `src/lib/db.ts` |
-| Screens | `src/components/editor/*`, `src/components/HistoryPage.tsx` |
+| Tab screens with bottom navigation (Home, Splits, People, Settings) | `src/app/(tabs)/*`, `src/components/HomePage.tsx`, `SplitsPage.tsx`, `PeoplePage.tsx`, `SettingsPage.tsx`, `BottomNav.tsx` |
+| Split editor (people, bill, items, assign, summary; no bottom bar) | `src/components/editor/*` |
+| Design tokens (colours, fonts, radii) and shared UI | `src/app/globals.css`, `src/components/ui.tsx` |
+| Spot illustrations (inline SVG, follow light/dark tokens) | `src/components/illustrations.tsx` |
 | Test bill fixture | `src/lib/fixtures/dmart-bill.ts` |
 
 ### Rules worth knowing

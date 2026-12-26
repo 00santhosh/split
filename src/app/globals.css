@@ -1,46 +1,111 @@
 @import "tailwindcss";
 
-/* Design tokens. Every colour used in the app comes from here so light/dark stay in step. */
+/*
+ * Design tokens. Every colour used in the app comes from here so light/dark stay in step.
+ * Style: deep indigo-purple brand, cool off-white page, white cards with a soft shadow,
+ * lavender tints behind icons, green for "done", lime only as an accent in illustrations.
+ */
 :root {
-  --bg: #f3f1ec;
+  --bg: #f6f9fe;
   --surface: #ffffff;
-  --paper: #fffdf7;
-  --ink: #16181d;
-  --ink-2: #565c69;
-  --line: #e2ded4;
-  --line-strong: #c9c3b6;
-  --focus: #2f6fed;
-  --ok: #11734d;
-  --ok-bg: #e5f4ec;
-  --warn: #9a5200;
-  --warn-bg: #fdf1df;
-  --danger: #c0262d;
-  --danger-bg: #fde8e8;
+  --surface-2: #fafafa;
+  --paper: #fdfcff;
+  --ink: #131313;
+  --ink-2: #535862;
+  --ink-3: #696e79;
+  --line: #e9eaeb;
+  --line-strong: #d5d7da;
+  --card-border: rgb(19 19 19 / 0.06);
+
+  --brand: #4d2796;
+  --brand-2: #6532c8;
+  --brand-ink: #4d2796;
+  --brand-tint: rgb(77 39 150 / 0.06);
+  --brand-tint-2: rgb(77 39 150 / 0.12);
+  --brand-soft: #efecff;
+  --brand-pill: #e6dfff;
+  --tile-1: #efeef8;
+  --tile-2: #f8eef6;
+  --hero-from: #4d2796;
+  --hero-to: #081938;
+  --nav-from: #fbf9ff;
+
+  --focus: #6532c8;
+  --ok: #067647;
+  --ok-bg: #ecfdf3;
+  --ok-fill: #079455;
+  --warn: #b54708;
+  --warn-bg: #fffaeb;
+  --danger: #d92d20;
+  --danger-bg: #fef2f2;
   --split: #7b5cf0;
   --untagged: #8f949c;
-  --shadow: 0 1px 2px rgb(22 24 29 / 0.06), 0 4px 16px rgb(22 24 29 / 0.06);
+
+  /* Illustration palette */
+  --ill-blob: #ece8fb;
+  --ill-paper: #ffffff;
+  --ill-line: #8463d9;
+  --ill-deep: #4d2796;
+  --ill-mid: #7c4dde;
+  --ill-light: #a98bf0;
+  --ill-pale: #d9ccfa;
+  --ill-lime: #b9ea1f;
+  --ill-green: #079455;
+
+  --shadow: 0 0 15px rgb(0 0 0 / 0.05);
+  --shadow-xs-v: 0 1px 2px rgb(10 13 18 / 0.05);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101114;
-    --surface: #191b20;
-    --paper: #1d1f25;
-    --ink: #f1efe9;
-    --ink-2: #a9aebb;
-    --line: #2c2f36;
-    --line-strong: #41454e;
-    --focus: #7aa2ff;
-    --ok: #4fc68f;
-    --ok-bg: #13291f;
-    --warn: #f2ac4b;
-    --warn-bg: #2d2212;
-    --danger: #ff7a7a;
+    --bg: #0e0c15;
+    --surface: #17141f;
+    --surface-2: #1d1a27;
+    --paper: #1a1723;
+    --ink: #f4f2fa;
+    --ink-2: #bdb8cc;
+    --ink-3: #a29db2;
+    --line: #2a2635;
+    --line-strong: #3d374c;
+    --card-border: rgb(255 255 255 / 0.07);
+
+    --brand: #6a3fd0;
+    --brand-2: #7c52e0;
+    --brand-ink: #c8b6ff;
+    --brand-tint: rgb(170 140 255 / 0.12);
+    --brand-tint-2: rgb(170 140 255 / 0.2);
+    --brand-soft: #211a37;
+    --brand-pill: #30265a;
+    --tile-1: #1e1a2f;
+    --tile-2: #271b2a;
+    --hero-from: #3b1d78;
+    --hero-to: #070d1f;
+    --nav-from: #17141f;
+
+    --focus: #b49cff;
+    --ok: #47cd89;
+    --ok-bg: #0f2a1d;
+    --ok-fill: #17a865;
+    --warn: #fdb022;
+    --warn-bg: #2c2110;
+    --danger: #ff8a80;
     --danger-bg: #331a1b;
     --split: #9d86ff;
     --untagged: #7d828b;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px rgb(0 0 0 / 0.3);
+
+    --ill-blob: #262040;
+    --ill-paper: #f4f1ff;
+    --ill-line: #9b7ff0;
+    --ill-deep: #5b33b8;
+    --ill-mid: #8558ea;
+    --ill-light: #b49cf5;
+    --ill-pale: #d9ccfa;
+    --ill-lime: #c6f432;
+    --ill-green: #17a865;
+
+    --shadow: 0 0 0 1px rgb(255 255 255 / 0.02), 0 6px 20px rgb(0 0 0 / 0.35);
+    --shadow-xs-v: 0 1px 2px rgb(0 0 0 / 0.4);
     color-scheme: dark;
   }
 }
@@ -48,23 +113,39 @@
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-card-border: var(--card-border);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-tint: var(--brand-tint);
+  --color-brand-tint-2: var(--brand-tint-2);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-pill: var(--brand-pill);
+  --color-tile-1: var(--tile-1);
+  --color-tile-2: var(--tile-2);
   --color-focus: var(--focus);
   --color-ok: var(--ok);
   --color-ok-bg: var(--ok-bg);
+  --color-ok-fill: var(--ok-fill);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
   --color-danger: var(--danger);
   --color-danger-bg: var(--danger-bg);
   --color-split: var(--split);
   --color-untagged: var(--untagged);
-  --font-sans: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   --shadow-card: var(--shadow);
+  --shadow-xs: var(--shadow-xs-v);
+  --radius-card: 20px;
 }
 
 html {
@@ -76,23 +157,34 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
+  letter-spacing: -0.01em;
 }
 
 /* Visible focus for keyboard users everywhere. */
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
-/* Prices: monospace, aligned digits, never wrap. */
+/* Amounts: aligned digits, never wrap. */
 .money {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  letter-spacing: -0.01em;
 }
 
-/* Receipt paper edge: a zig-zag cut, drawn with a mask (no gradients in the visible design). */
+/* Purple header on Home: the reference's deep indigo-to-navy sweep with a rounded bottom. */
+.hero {
+  background: linear-gradient(180deg, var(--hero-from) 0%, var(--hero-to) 100%);
+}
+
+/* Bottom navigation: a whisper of lavender fading into the surface. */
+.nav-surface {
+  background: linear-gradient(180deg, var(--nav-from) 0%, var(--surface) 100%);
+}
+
+/* Receipt paper edge: a zig-zag cut, drawn with a mask. */
 .receipt-edge {
   height: 10px;
   background: var(--paper);
@@ -100,7 +192,7 @@ body {
 }
 
 dialog::backdrop {
-  background: rgb(10 10 12 / 0.5);
+  background: rgb(8 10 20 / 0.5);
 }
 dialog {
   color: var(--ink);
@@ -117,4 +209,9 @@ dialog {
 [tabindex="-1"]:focus,
 [tabindex="-1"]:focus-visible {
   outline: none;
+}
+
+/* Hide the native search clear button; we style our own field. */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
 }

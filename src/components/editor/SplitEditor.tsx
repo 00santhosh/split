@@ -1,10 +1,9 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
-import { AppProviders, cx } from "../ui";
+import { AppProviders, TitleBar, cx } from "../ui";
 import { AssignStep } from "./AssignStep";
 import { BillStep } from "./BillStep";
 import { PeopleStep } from "./PeopleStep";
@@ -36,6 +35,8 @@ function Editor() {
   const params = useSearchParams();
   const router = useRouter();
   const [id] = useState(() => params.get("id"));
+  // "Type a bill in" from Home: after picking people, go straight to the item list.
+  const [manual] = useState(() => params.get("mode") === "manual");
   const { split, initial, update, photos, setPhotos, notFound, flush } = useSplitDraft(id);
   const [chosenStep, setStep] = useState<Step | null>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -53,14 +54,16 @@ function Editor() {
 
   if (notFound) {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <p className="text-lg font-medium">This split doesn’t exist any more.</p>
-        <Link href="/" className="mt-4 inline-flex min-h-11 items-center underline underline-offset-4">Back to saved splits</Link>
+      <main className="mx-auto max-w-2xl px-5 py-16 text-center">
+        <p className="text-lg font-semibold">This split doesn’t exist any more.</p>
+        <Link href="/splits" className="mt-4 inline-flex min-h-11 items-center font-semibold text-brand-ink underline underline-offset-4">
+          Back to your splits
+        </Link>
       </main>
     );
   }
   if (!split || !step) {
-    return <main className="mx-auto max-w-2xl px-4 py-16 text-center text-ink-2" aria-busy="true">Loading…</main>;
+    return <main className="mx-auto max-w-2xl px-5 py-16 text-center text-ink-2" aria-busy="true">Loading…</main>;
   }
 
   const hasPeople = split.people.length >= 2 && !!split.payerId;
@@ -71,46 +74,66 @@ function Editor() {
     assign: hasPeople && split.lines.length > 0,
     summary: hasPeople && split.lines.length > 0,
   };
+  const current = STEPS.findIndex((s) => s.key === step);
   const showBar = step === "assign" || step === "summary";
   const done = async () => {
     await flush();
-    router.push("/");
+    router.push("/splits");
   };
 
   return (
     <div className={cx("min-h-dvh", showBar && "pb-24")}>
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center gap-1 px-2 pt-[env(safe-area-inset-top)]">
-          <Link href="/" onClick={() => void flush()} aria-label="Back to saved splits" className="inline-flex size-11 items-center justify-center rounded-xl hover:bg-ink/5">
-            <ChevronLeft className="size-6" />
-          </Link>
-          <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{split.title}</h1>
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="mx-auto max-w-2xl px-3 pt-[env(safe-area-inset-top)]">
+          <TitleBar title={split.title} backHref="/" onBack={() => void flush()} />
+          <nav aria-label="Steps" className="pb-2">
+            <ol className="flex">
+              {STEPS.map((s, i) => {
+                const isCurrent = i === current;
+                const passed = i < current && enabled[s.key];
+                return (
+                  <li key={s.key} className="relative flex-1">
+                    {i > 0 && (
+                      <span aria-hidden className={cx("absolute left-0 right-[calc(50%+12px)] top-[19px] h-0.5", i <= current ? "bg-brand" : "bg-line")} />
+                    )}
+                    {i < STEPS.length - 1 && (
+                      <span aria-hidden className={cx("absolute left-[calc(50%+12px)] right-0 top-[19px] h-0.5", i < current ? "bg-brand" : "bg-line")} />
+                    )}
+                    <button
+                      type="button"
+                      disabled={!enabled[s.key]}
+                      aria-current={isCurrent ? "step" : undefined}
+                      onClick={() => go(s.key)}
+                      className="relative flex min-h-14 w-full flex-col items-center justify-start gap-1.5 rounded-xl pt-2 disabled:opacity-45"
+                    >
+                      <span
+                        className={cx(
+                          "inline-flex size-6 items-center justify-center rounded-full font-display text-xs font-semibold",
+                          isCurrent && "bg-brand-2 text-white ring-4 ring-brand-tint-2",
+                          passed && "bg-brand text-white",
+                          !isCurrent && !passed && "border-[1.5px] border-line-strong bg-surface text-ink-2",
+                        )}
+                      >
+                        {passed ? (
+                          <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                            <path d="M6 12.5l4 4 8-9" />
+                          </svg>
+                        ) : (
+                          i + 1
+                        )}
+                      </span>
+                      <span className={cx("text-[11px] leading-none", isCurrent ? "font-semibold text-brand-ink" : "font-medium text-ink-2")}>{s.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
         </div>
-        <nav aria-label="Steps" className="mx-auto max-w-2xl overflow-x-auto px-2">
-          <ol className="flex min-w-max gap-1 pb-2">
-            {STEPS.map((s, i) => (
-              <li key={s.key}>
-                <button
-                  type="button"
-                  disabled={!enabled[s.key]}
-                  aria-current={step === s.key ? "step" : undefined}
-                  onClick={() => go(s.key)}
-                  className={cx(
-                    "inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium disabled:opacity-35",
-                    step === s.key ? "bg-ink text-bg" : "text-ink-2 hover:bg-ink/5",
-                  )}
-                >
-                  <span className="money text-xs">{i + 1}</span>
-                  {s.label}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
       </header>
 
-      <main ref={mainRef} tabIndex={-1} className="mx-auto max-w-2xl px-4 py-5 focus:outline-none">
-        {step === "people" && <PeopleStep split={split} update={update} onNext={() => go("bill")} />}
+      <main ref={mainRef} tabIndex={-1} className="mx-auto max-w-2xl px-5 py-5 focus:outline-none">
+        {step === "people" && <PeopleStep split={split} update={update} onNext={() => go(manual && split.lines.length === 0 ? "review" : "bill")} />}
         {step === "bill" && (
           <BillStep
             split={split}
@@ -130,4 +153,3 @@ function Editor() {
     </div>
   );
 }
-

@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowRight, Equal, RotateCcw, Rows3 } from "lucide-react";
+import { LayersIcon, RestartIcon, UsersGroupRoundedIcon } from "@solar-icons/react/linear";
 import { useMemo } from "react";
 import { SPLIT_COLOR, UNTAGGED_COLOR, personColor } from "@/lib/colors";
 import { computeSummary, isLineUntagged, leftoverUnits, resetAssignments, splitAllUntagged } from "@/lib/split";
 import type { Assignment, Line, Split, SplitPerson } from "@/lib/types";
-import { Button, Chip, Money, Stepper, cx, useConfirm } from "../ui";
+import { Avatar, Button, Card, Chip, Money, ScreenHeading, Stepper, cx, useConfirm } from "../ui";
 
 /** Colours for the coloured edge of a line, showing who it belongs to. */
 function edgeColors(line: Line, people: SplitPerson[]): string[] {
@@ -53,41 +53,38 @@ export function AssignStep({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold">Who had what?</h2>
-        <p className="text-ink-2">Tap a name for each line, or Split to share it.</p>
-      </div>
+      <ScreenHeading title="Who had what?">Tap a name for each line, or Split to share it.</ScreenHeading>
 
-      <div className="rounded-2xl border border-line bg-surface px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className={cx("font-medium", summary.untaggedLineCount ? "text-ink" : "text-ok")} aria-live="polite">
+      <Card className="px-4 py-3">
+        <div className="space-y-2.5">
+          <p className={cx("text-[14px] font-semibold", summary.untaggedLineCount ? "text-ink" : "text-ok")} aria-live="polite">
             {summary.untaggedLineCount
               ? `${summary.untaggedLineCount} of ${summary.itemLineCount} lines untagged`
               : "All lines tagged"}
           </p>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-[1fr_auto] gap-2">
             <Button
-              className="min-h-11 px-3 text-sm"
-              icon={<Equal className="size-4" />}
+              className="min-h-11 px-3 text-[13px]"
+              icon={<UsersGroupRoundedIcon className="size-[18px]" />}
               disabled={summary.untaggedLineCount === 0}
               onClick={() => update((s) => ({ ...s, lines: splitAllUntagged(s.lines, s.people) }))}
             >
               Split all untagged
             </Button>
-            <Button className="min-h-11 px-3 text-sm" icon={<RotateCcw className="size-4" />} onClick={reset}>
+            <Button className="min-h-11 px-3 text-[13px]" icon={<RestartIcon className="size-[18px]" />} onClick={reset}>
               Reset
             </Button>
           </div>
         </div>
-      </div>
+      </Card>
 
-      <ul className="space-y-2">
+      <ul className="space-y-3">
         {split.lines.map((line) => (
           <LineCard key={line.id} line={line} people={people} untagged={isLineUntagged(line, people)} onChange={(a) => setAssignment(line.id, a)} />
         ))}
       </ul>
 
-      <Button variant="primary" className="w-full" onClick={onNext} icon={<ArrowRight className="size-[18px]" />}>
+      <Button variant="primary" className="w-full" onClick={onNext}>
         See summary
       </Button>
     </div>
@@ -115,29 +112,29 @@ function LineCard({
   const toggleSharer = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 
   return (
-    <li className="relative overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
+    <li className="relative overflow-hidden rounded-card border border-card-border bg-surface shadow-card">
       {/* Coloured edge stamp: one segment per unit / owner */}
-      <div aria-hidden className="absolute inset-y-0 left-0 flex w-1.5 flex-col">
+      <div aria-hidden className="absolute inset-y-0 left-0 flex w-[5px] flex-col">
         {edges.map((c, i) => (
           <span key={i} className="flex-1" style={{ background: c }} />
         ))}
       </div>
-      <div className="py-3 pl-5 pr-3">
+      <div className="py-3.5 pl-5 pr-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-medium">
+            <p className="text-[14px] font-semibold">
               {line.name}
               {untagged && <span className="sr-only"> (untagged)</span>}
             </p>
-            <p className="money text-xs text-ink-2">
+            <p className="mt-0.5 text-xs text-ink-2">
               {line.kind === "item" ? `${line.qty} × ` : line.kind === "discount" ? "Discount · " : "Charge · "}
               {line.kind === "item" ? <Money value={line.unitPrice} /> : "spread by share by default"}
             </p>
           </div>
-          <Money value={line.total} className="text-[15px] font-medium" />
+          <Money value={line.total} className="text-[14px] font-bold" />
         </div>
 
-        <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label={`Who had ${line.name}`}>
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={`Who had ${line.name}`}>
           {line.kind !== "item" && (
             <Chip color={SPLIT_COLOR} selected={a.type === "proportional"} onClick={() => onChange({ type: "proportional" })}>
               By share
@@ -162,19 +159,19 @@ function LineCard({
               aria-pressed={a.type === "units"}
               onClick={() => onChange(a.type === "units" ? { type: "none" } : { type: "units", units: {}, sharedWith: [] })}
               className={cx(
-                "inline-flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-[15px] font-medium",
-                a.type === "units" ? "border-ink bg-ink text-bg" : "border-line-strong bg-surface hover:border-ink",
+                "inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-medium transition-colors",
+                a.type === "units" ? "bg-brand text-white" : "border border-line bg-surface shadow-xs hover:border-line-strong",
               )}
             >
-              <Rows3 className="size-4" aria-hidden />
+              <LayersIcon className="size-[18px]" aria-hidden />
               By units
             </button>
           )}
         </div>
 
         {a.type === "split" && (
-          <div className="mt-3 rounded-xl bg-paper p-3">
-            <p className="mb-2 text-sm text-ink-2">Shared equally by:</p>
+          <div className="mt-3 rounded-2xl bg-surface-2 p-3 ring-1 ring-inset ring-line">
+            <p className="mb-2 text-[13px] text-ink-2">Shared equally by:</p>
             <div className="flex flex-wrap gap-2">
               {people.map((p) => (
                 <Chip
@@ -217,14 +214,14 @@ function UnitsEditor({
   const used = Object.values(a.units).reduce((x, y) => x + y, 0);
   const left = line.qty - used;
   return (
-    <div className="mt-3 space-y-2 rounded-xl bg-paper p-3">
+    <div className="mt-3 space-y-2 rounded-2xl bg-surface-2 p-3 ring-1 ring-inset ring-line">
       {people.map((p) => {
         const n = a.units[p.id] ?? 0;
         return (
           <div key={p.id} className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2 font-medium">
-              <span aria-hidden className="size-3 rounded-full" style={{ background: personColor(p.colorIndex) }} />
-              {p.name}
+            <span className="flex min-w-0 items-center gap-2 text-[14px] font-semibold">
+              <Avatar name={p.name} color={personColor(p.colorIndex)} size="sm" />
+              <span className="truncate">{p.name}</span>
             </span>
             <Stepper label={p.name} value={n} max={n + left} onChange={(v) => onChange({ ...a, units: { ...a.units, [p.id]: v } })} />
           </div>
@@ -232,7 +229,7 @@ function UnitsEditor({
       })}
       {left > 0 && (
         <div className="border-t border-line pt-2">
-          <p className="mb-2 text-sm text-ink-2">
+          <p className="mb-2 text-[13px] text-ink-2">
             {left} unit{left > 1 ? "s" : ""} left: {a.sharedWith.length ? "shared by" : "tap names to share them"}
           </p>
           <div className="flex flex-wrap gap-2">

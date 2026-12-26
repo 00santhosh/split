@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowRight, Pencil, Plus, X } from "lucide-react";
+import { AddIcon, CloseCircleIcon, CloseIcon, Pen2Icon } from "@solar-icons/react/linear";
 import { useEffect, useRef, useState } from "react";
 import { nextColorIndex, personColor } from "@/lib/colors";
 import { repo } from "@/lib/db";
 import { newId } from "@/lib/id";
 import type { Person, Split } from "@/lib/types";
-import { Button, Chip, IconButton, cx, inputClass, useConfirm } from "../ui";
+import { Avatar, Button, Chip, IconButton, ScreenHeading, cx, inputClass, useConfirm } from "../ui";
 
 const LAST_PAYER_KEY = "split.lastPayerId";
 const timestamp = () => Date.now();
@@ -123,14 +123,11 @@ export function PeopleStep({
 
   return (
     <div className="space-y-8">
-      <section aria-labelledby="who-heading">
-        <div className="mb-3 flex items-end justify-between gap-2">
-          <div>
-            <h2 id="who-heading" className="text-xl font-semibold">Who’s in this bill?</h2>
-            <p className="text-ink-2">Tap everyone who shares it. At least 2 people.</p>
-          </div>
+      <section aria-labelledby="who-heading" className="space-y-4">
+        <div className="flex items-start justify-between gap-2">
+          <ScreenHeading id="who-heading" title="Who’s in this bill?">Tap everyone who shares it. At least 2 people.</ScreenHeading>
           {saved && saved.length > 0 && (
-            <Button variant="ghost" className="px-3 text-sm" icon={<Pencil className="size-4" />} onClick={() => setEditing((e) => !e)}>
+            <Button variant="ghost" className="min-h-11 shrink-0 px-3 text-[14px]" icon={<Pen2Icon className="size-[18px]" />} onClick={() => setEditing((e) => !e)}>
               {editing ? "Done" : "Edit"}
             </Button>
           )}
@@ -139,11 +136,11 @@ export function PeopleStep({
         <div className="flex flex-wrap gap-2">
           {saved?.map((p) =>
             editing ? (
-              <span key={p.id} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line-strong bg-surface pl-3.5">
-                <span aria-hidden className="size-4 rounded-full" style={{ background: personColor(p.colorIndex) }} />
-                <span className="ml-1 text-[15px] font-medium">{p.name}</span>
-                <IconButton label={`Remove ${p.name} from saved names`} onClick={() => removeSaved(p)} className="rounded-full">
-                  <X className="size-4" />
+              <span key={p.id} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-line bg-surface pl-1.5 shadow-xs">
+                <Avatar name={p.name} color={personColor(p.colorIndex)} size="sm" />
+                <span className="ml-1 text-[14px] font-medium">{p.name}</span>
+                <IconButton label={`Remove ${p.name} from saved names`} onClick={() => removeSaved(p)} className="text-ink-3 hover:text-danger">
+                  <CloseCircleIcon className="size-5" />
                 </IconButton>
               </span>
             ) : (
@@ -156,9 +153,9 @@ export function PeopleStep({
             <button
               type="button"
               onClick={() => setAdding(true)}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-dashed border-line-strong px-3.5 text-[15px] font-medium text-ink hover:border-ink"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-dashed border-brand-ink/50 bg-brand-tint px-3.5 text-[14px] font-semibold text-brand-ink hover:border-brand-ink"
             >
-              <Plus className="size-4" aria-hidden />
+              <AddIcon className="size-[18px]" aria-hidden />
               Add new
             </button>
           )}
@@ -166,7 +163,7 @@ export function PeopleStep({
 
         {adding && (
           <form
-            className="mt-4 flex gap-2"
+            className="flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               void addPerson();
@@ -191,41 +188,44 @@ export function PeopleStep({
             />
             <Button type="submit" variant="primary">Add</Button>
             {saved && saved.length > 0 && (
-              <IconButton label="Cancel adding" onClick={() => setAdding(false)}>
-                <X className="size-5" />
+              <IconButton label="Cancel adding" className="size-12" onClick={() => setAdding(false)}>
+                <CloseIcon className="size-6" />
               </IconButton>
             )}
           </form>
         )}
-        {error && <p id="new-name-error" className="mt-2 text-sm text-danger">{error}</p>}
+        {error && <p id="new-name-error" className="text-sm text-danger">{error}</p>}
       </section>
 
       {split.people.length > 0 && (
-        <section aria-labelledby="payer-heading">
-          <h2 id="payer-heading" className="mb-1 text-xl font-semibold">Who paid?</h2>
-          <p className="mb-3 text-ink-2">Everyone else will owe this person.</p>
+        <section aria-labelledby="payer-heading" className="space-y-4">
+          <ScreenHeading id="payer-heading" title="Who paid?">Everyone else will owe this person.</ScreenHeading>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="payer-heading">
-            {split.people.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                role="radio"
-                aria-checked={split.payerId === p.id}
-                onClick={() => update((s) => ({ ...s, payerId: p.id }))}
-                className={cx(
-                  "inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-[15px] font-medium",
-                  split.payerId === p.id ? "border-ink bg-ink text-bg" : "border-line-strong bg-surface hover:border-ink",
-                )}
-              >
-                <span aria-hidden className="size-3 rounded-full" style={{ background: personColor(p.colorIndex) }} />
-                {p.name}
-              </button>
-            ))}
+            {split.people.map((p) => {
+              const on = split.payerId === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => update((s) => ({ ...s, payerId: p.id }))}
+                  className={cx(
+                    "inline-flex min-h-11 items-center gap-2 rounded-full pl-1.5 pr-4 text-[14px] font-semibold transition-colors",
+                    on ? "bg-brand text-white shadow-xs" : "border border-line bg-surface shadow-xs hover:border-line-strong",
+                  )}
+                >
+                  <Avatar name={p.name} color={personColor(p.colorIndex)} size="sm" />
+                  {p.name}
+                  {on && <span className="text-[12px] font-medium text-white/80">paid</span>}
+                </button>
+              );
+            })}
           </div>
         </section>
       )}
 
-      <Button variant="primary" className="w-full" disabled={split.people.length < 2 || !split.payerId} onClick={next} icon={<ArrowRight className="size-[18px]" />}>
+      <Button variant="primary" className="w-full" disabled={split.people.length < 2 || !split.payerId} onClick={next}>
         {split.people.length < 2 ? "Pick at least 2 people" : "Next: the bill"}
       </Button>
     </div>

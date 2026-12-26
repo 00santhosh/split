@@ -1,14 +1,26 @@
 "use client";
 
-import { Camera, ImagePlus, PencilLine, ScanLine, TriangleAlert, WifiOff, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  BillListIcon,
+  CameraIcon,
+  ChecklistMinimalisticIcon,
+  DangerTriangleIcon,
+  GalleryRoundIcon,
+  PenNewSquareIcon,
+  ScannerIcon,
+  UsersGroupRoundedIcon,
+  WiFiRouterMinimalisticIcon,
+} from "@solar-icons/react/bold";
+import { AltArrowRightIcon, CloseIcon } from "@solar-icons/react/linear";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DMART_BILL } from "@/lib/fixtures/dmart-bill";
 import { compressImage } from "@/lib/image";
 import { ScanError, scanBill } from "@/lib/scan-client";
 import { scanToLines, type ScanResult } from "@/lib/scan-schema";
 import { defaultTitle } from "@/lib/share";
 import type { Split } from "@/lib/types";
-import { Button, IconButton, useConfirm } from "../ui";
+import { ScanBillArt } from "../illustrations";
+import { Button, Card, IconButton, IconDisc, IconTile, ScreenHeading, SectionTitle, Spinner, Timeline, useConfirm } from "../ui";
 
 const MAX_PHOTOS = 4;
 
@@ -105,17 +117,67 @@ export function BillStep({
     applyScan(DMART_BILL);
   };
 
+  const full = photos.length >= MAX_PHOTOS;
+
+  if (busy === "scan") {
+    return (
+      <div className="flex flex-col items-center gap-5 pt-2 text-center" role="status">
+        <ScanBillArt />
+        <div className="space-y-2">
+          <h2 className="font-display text-2xl font-bold tracking-[-0.03em]">Reading your bill…</h2>
+          <p className="text-[14px] text-ink-2">Usually 10–30 seconds. Keep this screen open.</p>
+        </div>
+        <Card className="w-full px-3 py-4 text-left">
+          <Timeline
+            steps={[
+              { title: "Photos ready", text: `${photos.length} photo${photos.length > 1 ? "s" : ""}, compressed for upload.`, state: "done" },
+              { title: "Reading every line", text: "Names, quantities, prices, discounts and charges.", state: "active" },
+              { title: "Checking the total", text: "The lines are added up and matched with the printed total.", state: "todo" },
+            ]}
+          />
+        </Card>
+        <Button variant="outline" className="w-full" onClick={() => abortRef.current?.abort()}>
+          Cancel
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-semibold">Add the bill</h2>
-        <p className="text-ink-2">Take a clear photo, flat and in good light. Long bill? Add up to {MAX_PHOTOS} photos, top to bottom.</p>
+      <ScreenHeading title="Add the bill">
+        Take a clear photo, flat and in good light. Long bill? Add up to {MAX_PHOTOS} photos, top to bottom.
+      </ScreenHeading>
+
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+      <input ref={uploadRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
+
+      <div className="space-y-3">
+        <div className="grid grid-cols-3 gap-3">
+          <OptionTile icon={<CameraIcon className="size-6" />} label="Use camera" disabled={!!busy || full} onClick={() => cameraRef.current?.click()} />
+          <OptionTile icon={<GalleryRoundIcon className="size-6" />} label="Gallery" disabled={!!busy || full} onClick={() => uploadRef.current?.click()} />
+          <OptionTile icon={<PenNewSquareIcon className="size-6" />} label="Type it in" onClick={onManual} />
+        </div>
+        <button
+          type="button"
+          onClick={useSample}
+          className="flex w-full items-center gap-3 rounded-card border border-card-border bg-surface px-3 py-4 text-left shadow-card hover:border-line-strong"
+        >
+          <IconTile className="size-8 rounded-lg">
+            <BillListIcon className="size-5" />
+          </IconTile>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-medium">Try a sample bill</span>
+            <span className="block text-[11px] text-ink-2">A supermarket bill, to see how splitting works</span>
+          </span>
+          <AltArrowRightIcon className="size-4 shrink-0 text-ink-3" aria-hidden />
+        </button>
       </div>
 
       {photos.length > 0 && (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label="Bill photos">
           {urls.map((u, i) => (
-            <li key={u} className="relative aspect-[3/4] overflow-hidden rounded-xl border border-line bg-paper">
+            <li key={u} className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-card-border bg-paper shadow-card">
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob URLs */}
               <img src={u} alt={`Bill photo ${i + 1}`} className="size-full object-cover" />
               <IconButton
@@ -124,74 +186,78 @@ export function BillStep({
                 disabled={!!busy}
                 onClick={() => setPhotos(photos.filter((_, j) => j !== i))}
               >
-                <X className="size-4" />
+                <CloseIcon className="size-5" />
               </IconButton>
-              <span className="money absolute bottom-1 left-1 rounded-md bg-surface/90 px-1.5 text-xs">{i + 1}</span>
+              <span className="money absolute bottom-1.5 left-1.5 rounded-full bg-surface/90 px-2 text-xs font-semibold">{i + 1}</span>
             </li>
           ))}
         </ul>
       )}
 
-      <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-      <input ref={uploadRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
-
-      <div className="grid grid-cols-2 gap-2">
-        <Button icon={<Camera className="size-[18px]" />} disabled={!!busy || photos.length >= MAX_PHOTOS} onClick={() => cameraRef.current?.click()}>
-          Take photo
-        </Button>
-        <Button icon={<ImagePlus className="size-[18px]" />} disabled={!!busy || photos.length >= MAX_PHOTOS} onClick={() => uploadRef.current?.click()}>
-          Upload
-        </Button>
-      </div>
-
-      {busy === "scan" ? (
-        <div className="rounded-2xl border border-line bg-surface p-4" role="status">
-          <div className="flex items-center gap-3">
-            <ScanLine className="size-6 animate-pulse text-split" aria-hidden />
-            <div className="flex-1">
-              <p className="font-medium">Reading your bill…</p>
-              <p className="text-sm text-ink-2">Usually 10–30 seconds. We double-check the totals.</p>
-            </div>
-          </div>
-          <Button className="mt-3 w-full" onClick={() => abortRef.current?.abort()}>
-            Cancel
-          </Button>
-        </div>
-      ) : (
-        <Button
-          variant="primary"
-          className="w-full"
-          disabled={photos.length === 0 || !!busy}
-          loading={busy === "compress"}
-          icon={<ScanLine className="size-[18px]" />}
-          onClick={scan}
-        >
-          {busy === "compress" ? "Preparing photo…" : "Scan bill"}
-        </Button>
-      )}
-
       {error && (
-        <div role="alert" className="rounded-2xl border border-warn/40 bg-warn-bg p-4 text-ink">
+        <div role="alert" className="rounded-card bg-warn-bg p-4 text-ink">
           <div className="flex gap-3">
-            {error.code === "offline" ? <WifiOff className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden /> : <TriangleAlert className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />}
-            <p>{error.message}</p>
+            {error.code === "offline" ? <WiFiRouterMinimalisticIcon className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden /> : <DangerTriangleIcon className="mt-0.5 size-5 shrink-0 text-warn" aria-hidden />}
+            <p className="text-[14px]">{error.message}</p>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            {photos.length > 0 && error.code !== "config" && <Button onClick={scan}>Try again</Button>}
-            <Button onClick={onManual} icon={<PencilLine className="size-[18px]" />}>Enter by hand</Button>
+            {photos.length > 0 && error.code !== "config" && <Button variant="outline" className="min-h-11" onClick={scan}>Try again</Button>}
+            <Button variant="outline" className="min-h-11" onClick={onManual}>Enter by hand</Button>
           </div>
         </div>
       )}
 
-      <div className="flex flex-col items-center gap-1 border-t border-line pt-4">
-        <Button variant="ghost" icon={<PencilLine className="size-[18px]" />} onClick={onManual}>
-          {split.lines.length ? "Keep the current lines" : "Skip the photo, enter lines by hand"}
-        </Button>
-        <Button variant="ghost" className="text-ink-2" onClick={useSample}>
-          Try a sample bill
-        </Button>
-      </div>
+      {(photos.length > 0 || split.lines.length > 0) && (
+        <div className="space-y-2">
+          <Button
+            variant="primary"
+            className="w-full"
+            disabled={photos.length === 0 || !!busy}
+            loading={busy === "compress"}
+            icon={<ScannerIcon className="size-5" />}
+            onClick={scan}
+          >
+            {busy === "compress" ? "Preparing photo…" : photos.length === 0 ? "Add a photo to scan" : "Scan bill"}
+          </Button>
+          {split.lines.length > 0 && (
+            <Button variant="ghost" className="w-full" onClick={onManual}>
+              Keep the current lines
+            </Button>
+          )}
+        </div>
+      )}
+      {photos.length === 0 && busy === "compress" && (
+        <p className="flex items-center justify-center gap-2 text-[14px] text-ink-2" role="status">
+          <Spinner className="size-4" /> Preparing photo…
+        </p>
+      )}
+
+      <section aria-labelledby="how-heading" className="space-y-4 border-t border-line pt-5">
+        <SectionTitle id="how-heading">How it works</SectionTitle>
+        <Timeline
+          numbered
+          steps={[
+            { title: "Snap the bill. Every line is read for you.", icon: <IconTile><CameraIcon className="size-5" /></IconTile> },
+            { title: "Check the lines. Anything that doesn’t add up is pointed out.", icon: <IconTile><ChecklistMinimalisticIcon className="size-5" /></IconTile> },
+            { title: "Tag who had what, and send each person their share.", icon: <IconTile><UsersGroupRoundedIcon className="size-5" /></IconTile> },
+          ]}
+        />
+      </section>
     </div>
+  );
+}
+
+function OptionTile({ icon, label, onClick, disabled }: { icon: ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex flex-col items-center justify-center gap-2 rounded-card border border-card-border bg-surface px-2 py-5 shadow-card hover:border-line-strong disabled:opacity-45"
+    >
+      <IconDisc>{icon}</IconDisc>
+      <span className="text-[13px] font-medium leading-4">{label}</span>
+    </button>
   );
 }
 

@@ -1,6 +1,6 @@
 // Offline support: the app shell works without a network; scanning still needs one.
-const VERSION = "split-v1";
-const SHELL = ["/", "/split", "/manifest.webmanifest", "/pwa-icon/192", "/pwa-icon/512"];
+const VERSION = "split-v2";
+const SHELL = ["/", "/split", "/splits", "/people", "/settings", "/manifest.webmanifest", "/pwa-icon/192", "/pwa-icon/512"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

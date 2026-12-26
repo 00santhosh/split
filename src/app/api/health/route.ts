@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { GeminiError, configuredModel, fallbackCandidates, keyInfo, listModels, probeModel, rankFlash } from "@/lib/gemini";
 
 export const maxDuration = 30;
@@ -9,6 +9,8 @@ export const maxDuration = 30;
  * and shows exactly what Google answered for each. Never shows the key.
  */
 export async function GET() {
+  // Run on every visit. Without this, Cache Components would freeze the build-time answer.
+  await connection();
   const key = keyInfo();
   const report: Record<string, unknown> = {
     ok: false,
