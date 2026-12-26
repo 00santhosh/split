@@ -6,7 +6,7 @@ Mobile-first PWA for splitting a shared shop bill: snap the bill, Gemini reads t
 
 ```bash
 npm install
-cp .env.example .env.local   # then fill in GEMINI_API_KEY (and APP_PASSCODE if you want one)
+cp .env.example .env.local   # then fill in GEMINI_API_KEY 
 npm run dev                  # http://localhost:3000
 npm test                     # money / split / bill-check unit tests
 ```
@@ -17,7 +17,7 @@ No key yet? Use **Try a sample bill** or **enter lines by hand**: everything exc
 
 1. Push this repo to GitHub.
 2. vercel.com → Add New → Project → import the repo (framework: Next.js, no other settings).
-3. Project → Settings → Environment Variables: add `GEMINI_API_KEY` and `APP_PASSCODE` (and optionally `GEMINI_MODEL`). Redeploy.
+3. Project → Settings → Environment Variables: add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`). Redeploy.
 4. Open the site on your phone → browser menu → **Add to Home screen** to install it.
 
 ## How it's built
@@ -28,7 +28,7 @@ No key yet? Use **Try a sample bill** or **enter lines by hand**: everything exc
 | Split engine (person / equal split / by units / discounts by share) | `src/lib/split.ts` |
 | Bill check (grand total, item count, qty, line maths, suspect lines) | `src/lib/check.ts` |
 | Model JSON schema, prompt, conversion | `src/lib/scan-schema.ts` |
-| Server scan route (key stays server-side, passcode, 1 retry on mismatch) | `src/app/api/scan/route.ts` |
+| Server scan route (key stays server-side, same-site only, busy-model fallback, 1 retry on mismatch) | `src/app/api/scan/route.ts` |
 | Storage (IndexedDB via Dexie behind `SplitRepository`) | `src/lib/db.ts` |
 | Screens | `src/components/editor/*`, `src/components/HistoryPage.tsx` |
 | Test bill fixture | `src/lib/fixtures/dmart-bill.ts` |

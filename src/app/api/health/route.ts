@@ -4,24 +4,14 @@ import { GeminiError, configuredModel, fallbackCandidates, keyInfo, listModels, 
 export const maxDuration = 30;
 
 /**
- * Setup check: open /api/health?passcode=YOUR_PASSCODE in a browser.
+ * Setup check: open /api/health in a browser.
  * Reports whether the Gemini key is set and accepted, then tries several models side by side
  * and shows exactly what Google answered for each. Never shows the key.
  */
-export async function GET(req: Request) {
-  const passcode = process.env.APP_PASSCODE?.trim();
-  const given = new URL(req.url).searchParams.get("passcode") ?? "";
-  if (passcode && given !== passcode) {
-    return NextResponse.json(
-      { ok: false, problem: "Add your passcode to the address, like /api/health?passcode=YOUR_PASSCODE" },
-      { status: 401 },
-    );
-  }
-
+export async function GET() {
   const key = keyInfo();
   const report: Record<string, unknown> = {
     ok: false,
-    passcodeSet: !!passcode,
     serverRegion: process.env.VERCEL_REGION ?? "local",
     key,
     modelConfigured: configuredModel(),

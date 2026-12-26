@@ -1,17 +1,16 @@
 "use client";
 
-import { Download, KeyRound, Plus, ReceiptIndianRupee, Trash2, Upload } from "lucide-react";
+import { Download, Plus, ReceiptIndianRupee, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { personColor } from "@/lib/colors";
 import { repo, type BackupFile } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
-import { getPasscode, setPasscode } from "@/lib/scan-client";
 import { formatBillDate } from "@/lib/share";
 import { computeSummary, splitStatus } from "@/lib/split";
 import type { Split, SplitStatus } from "@/lib/types";
-import { AppProviders, Button, Field, IconButton, Money, Sheet, StatusBadge, cx, inputClass, useConfirm, useToast } from "./ui";
+import { AppProviders, Button, IconButton, Money, StatusBadge, cx, useConfirm, useToast } from "./ui";
 
 export function HistoryPage() {
   // Fresh list on every visit (Next otherwise keeps the old page state alive).
@@ -28,8 +27,6 @@ type Filter = "all" | SplitStatus;
 function History() {
   const [splits, setSplits] = useState<Split[] | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const [passOpen, setPassOpen] = useState(false);
-  const [pass, setPass] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const confirm = useConfirm();
   const toast = useToast();
@@ -250,43 +247,10 @@ function History() {
           <div className="flex flex-wrap gap-2">
             <Button icon={<Download className="size-[18px]" />} onClick={exportBackup}>Export backup</Button>
             <Button icon={<Upload className="size-[18px]" />} onClick={() => fileRef.current?.click()}>Restore</Button>
-            <Button
-              icon={<KeyRound className="size-[18px]" />}
-              onClick={() => {
-                setPass(getPasscode());
-                setPassOpen(true);
-              }}
-            >
-              Scan passcode
-            </Button>
           </div>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { void importBackup(e.target.files?.[0]); e.target.value = ""; }} />
         </section>
       </main>
-
-      <Sheet
-        open={passOpen}
-        onClose={() => setPassOpen(false)}
-        title="Scan passcode"
-        footer={
-          <Button
-            variant="primary"
-            className="w-full"
-            onClick={() => {
-              setPasscode(pass.trim());
-              setPassOpen(false);
-              toast("Passcode saved on this phone");
-            }}
-          >
-            Save
-          </Button>
-        }
-      >
-        <p className="mb-4 text-ink-2">The passcode you set as <span className="money">APP_PASSCODE</span> in Vercel. Needed once per phone.</p>
-        <Field label="Passcode">
-          <input className={inputClass} type="password" value={pass} onChange={(e) => setPass(e.target.value)} />
-        </Field>
-      </Sheet>
     </div>
   );
 }

@@ -10,24 +10,6 @@ export class ScanError extends Error {
   }
 }
 
-const PASSCODE_KEY = "split.passcode";
-
-export function getPasscode(): string {
-  try {
-    return localStorage.getItem(PASSCODE_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-export function setPasscode(code: string) {
-  try {
-    localStorage.setItem(PASSCODE_KEY, code);
-  } catch {
-    /* private mode: passcode only lasts this session */
-  }
-}
-
 export async function scanBill(photos: Blob[], signal?: AbortSignal): Promise<{ result: ScanResult; attempts: number }> {
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     throw new ScanError("offline", "You're offline. Connect to the internet to scan, or enter the lines by hand.");
@@ -39,7 +21,7 @@ export async function scanBill(photos: Blob[], signal?: AbortSignal): Promise<{ 
   try {
     res = await fetch("/api/scan", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-app-passcode": getPasscode() },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({ images }),
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(75_000)]) : AbortSignal.timeout(75_000),
     });

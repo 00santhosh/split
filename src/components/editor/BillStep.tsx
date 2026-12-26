@@ -1,14 +1,14 @@
 "use client";
 
-import { Camera, ImagePlus, KeyRound, PencilLine, ScanLine, TriangleAlert, WifiOff, X } from "lucide-react";
+import { Camera, ImagePlus, PencilLine, ScanLine, TriangleAlert, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DMART_BILL } from "@/lib/fixtures/dmart-bill";
 import { compressImage } from "@/lib/image";
-import { ScanError, getPasscode, scanBill, setPasscode } from "@/lib/scan-client";
+import { ScanError, scanBill } from "@/lib/scan-client";
 import { scanToLines, type ScanResult } from "@/lib/scan-schema";
 import { defaultTitle } from "@/lib/share";
 import type { Split } from "@/lib/types";
-import { Button, Field, IconButton, Sheet, inputClass, useConfirm } from "../ui";
+import { Button, IconButton, useConfirm } from "../ui";
 
 const MAX_PHOTOS = 4;
 
@@ -31,8 +31,6 @@ export function BillStep({
   const uploadRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<"compress" | "scan" | null>(null);
   const [error, setError] = useState<ScanError | null>(null);
-  const [askPasscode, setAskPasscode] = useState(false);
-  const [code, setCode] = useState("");
   const abortRef = useRef<AbortController | null>(null);
   const confirm = useConfirm();
 
@@ -95,11 +93,6 @@ export function BillStep({
       applyScan(result);
     } catch (e) {
       if (ctrl.signal.aborted) return;
-      if (e instanceof ScanError && e.code === "unauthorized") {
-        setCode(getPasscode());
-        setAskPasscode(true);
-        return;
-      }
       setError(e instanceof ScanError ? e : new ScanError("upstream", e instanceof Error ? e.message : "Couldn't scan the bill."));
     } finally {
       setBusy(null);
@@ -198,34 +191,6 @@ export function BillStep({
           Try a sample bill
         </Button>
       </div>
-
-      <Sheet
-        open={askPasscode}
-        onClose={() => setAskPasscode(false)}
-        title="App passcode"
-        footer={
-          <Button
-            variant="primary"
-            className="w-full"
-            icon={<KeyRound className="size-[18px]" />}
-            disabled={!code.trim()}
-            onClick={() => {
-              setPasscode(code.trim());
-              setAskPasscode(false);
-              void scan();
-            }}
-          >
-            Save and scan
-          </Button>
-        }
-      >
-        <p className="mb-4 text-ink-2">
-          Scanning is protected so strangers can’t use up the free quota. Enter the passcode set as <span className="money">APP_PASSCODE</span> in Vercel. This phone will remember it.
-        </p>
-        <Field label="Passcode">
-          <input className={inputClass} type="password" autoComplete="current-password" value={code} onChange={(e) => setCode(e.target.value)} />
-        </Field>
-      </Sheet>
     </div>
   );
 }

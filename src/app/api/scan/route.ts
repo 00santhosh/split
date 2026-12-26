@@ -18,6 +18,19 @@ const BodySchema = z.object({
 
 type ErrorCode = "unauthorized" | "config" | "bad_request" | "timeout" | "quota" | "upstream" | "bad_output" | "not_bill";
 
+function isSameSite(req: Request) {
+  const origin = req.headers.get("origin");
+  if (!origin) return false;
+  let originHost: string;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    return false;
+  }
+  const hosts = [req.headers.get("x-forwarded-host"), req.headers.get("host")].filter(Boolean);
+  return hosts.some((h) => h!.split(",")[0].trim() === originHost);
+}
+
 function fail(code: ErrorCode, message: string, status: number) {
   return NextResponse.json({ error: { code, message } }, { status });
 }
@@ -73,10 +86,10 @@ function score(r: ScanResult) {
 }
 
 export async function POST(req: Request) {
-  // Simple shared passcode so strangers can't use up the free Gemini quota.
-  const passcode = process.env.APP_PASSCODE;
-  if (passcode && req.headers.get("x-app-passcode") !== passcode) {
-    return fail("unauthorized", "Enter the app passcode to scan bills.", 401);
+  // Only accept scans sent from this app's own pages, so other websites can't use the free Gemini quota.
+  // Browsers always send Origin on a POST, and it can't be changed by page scripts.
+  if (!isSameSite(req)) {
+    return fail("unauthorized", "Scanning only works from inside the app.", 403);
   }
   if (!getKey()) {
     return fail("config", "Scanning isn't set up yet: GEMINI_API_KEY is missing on the server. You can still enter lines by hand.", 503);
